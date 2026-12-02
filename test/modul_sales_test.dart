@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map_vector_tiles/flutter_map_vector_tiles.dart' as vt;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,7 +21,24 @@ import 'package:shop_app/services/auth_service.dart';
 import 'package:shop_app/services/inventory_service.dart';
 import 'package:shop_app/services/monitoring_service.dart';
 import 'package:shop_app/services/route_service.dart';
+import 'package:shop_app/services/sales_position_service.dart';
 import 'package:shop_app/services/transaction_service.dart';
+
+class _TestSalesPositionService extends SalesPositionService {
+  const _TestSalesPositionService();
+
+  @override
+  Future<List<SalesPosition>> loadPositions() async => const [
+        SalesPosition(
+          id: 1,
+          name: 'Dewi',
+          salesCode: 'SLS-001',
+          latitude: -6.2,
+          longitude: 106.8,
+        ),
+        SalesPosition(id: 2, name: 'Budi', salesCode: 'SLS-002'),
+      ];
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -748,7 +766,7 @@ void main() {
       expect(summary.rejectedTxCount, 1);
     });
 
-    testWidgets('FR06 renders Monitoring dashboard without Google Maps placeholder',
+    testWidgets('FR06 shows sales positions and lists sales without coordinates',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1280, 1600);
       tester.view.devicePixelRatio = 1.0;
@@ -765,15 +783,41 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [ChangeNotifierProvider<AuthProvider>.value(value: adminProvider)],
-          child: const MaterialApp(home: FR06MonitoringPosisiScreen()),
+          child: const MaterialApp(
+            home: FR06MonitoringPosisiScreen(
+              positionService: _TestSalesPositionService(),
+            ),
+          ),
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Google Maps Placeholder'), findsNothing);
-      expect(find.text('Monitoring Kinerja Sales'), findsOneWidget);
-      expect(find.text('Definisi & Rumus Indikator Dashboard'), findsOneWidget);
-      expect(find.text('Aktivitas Terbaru (Dari Modul Sumber)'), findsOneWidget);
+      expect(find.text('Monitoring Posisi Sales'), findsOneWidget);
+      final vectorLayer = tester.widget<vt.VectorTileLayer>(
+        find.byType(vt.VectorTileLayer),
+      );
+      expect(
+        vectorLayer.theme.layers.map((layer) => layer.id),
+        containsAll(['ocean', 'land-use', 'local-roads', 'main-roads', 'street-names']),
+      );
+      expect(find.text('1 dari 2 sales memiliki posisi'), findsOneWidget);
+      expect(find.byTooltip('Dewi'), findsOneWidget);
+      expect(find.byTooltip('Budi'), findsNothing);
+      expect(find.text('SLS-002 · Belum ada koordinat'), findsOneWidget);
+      await tester.tap(find.text('Dewi'));
+      await tester.pump();
+      expect(find.byTooltip('Tutup detail lokasi'), findsOneWidget);
+
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Perbesar peta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Tampilkan semua posisi'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Tutup detail lokasi'), findsNothing);
+      expect(find.byTooltip('Dewi'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
     });
   });
 }

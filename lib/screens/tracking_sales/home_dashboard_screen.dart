@@ -581,7 +581,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     const SizedBox(width: 10),
                     _buildQuickActionBtn(
                       icon: Icons.my_location,
-                      label: 'Monitoring',
+                      label: user?.isManager == true ? 'Posisi Sales' : 'Posisi Saya',
                       accentColor: rolePrimaryColor,
                       bgColor: roleLightColor,
                       onTap: () => Navigator.push(

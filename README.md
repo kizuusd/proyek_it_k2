@@ -23,6 +23,8 @@ Jika MySQL lokal menggunakan password kosong, hapus opsi `-p`. Jika `mysql.exe` 
 
 ## 3. Jalankan backend
 
+Untuk deployment dengan Docker, ikuti [panduan Docker Compose](backend/README.md#deploy-dengan-docker-compose). Compose menjalankan backend dan MySQL dalam satu stack.
+
 Buka terminal PowerShell di root proyek:
 
 ```powershell

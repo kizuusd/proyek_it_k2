@@ -48,3 +48,4 @@ app.*.map.json
 # Node.js
 backend/node_modules/
 backend/.env
+/.env.docker

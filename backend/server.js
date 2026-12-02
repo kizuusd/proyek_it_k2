@@ -9,7 +9,7 @@ const stockRequestRoutes = require('./routes/stockRequestRoutes');
 const { router: attendanceRoutes, ensureAttendanceSchema } = require('./routes/attendanceRoutes');
 const { router: routeRoutes, ensureRouteSchema } = require('./routes/routeRoutes');
 const { router: transactionRoutes, ensureTransactionSchema } = require('./routes/transactionRoutes');
-const { router: monitoringRoutes } = require('./routes/monitoringRoutes');
+const { router: monitoringRoutes, ensureLocationTracksSchema } = require('./routes/monitoringRoutes');
 
 const app = express();
 const PORT = Number(process.env.PORT || 8000);
@@ -64,6 +64,7 @@ async function startServer() {
   await ensureUsersSchema();
   await ensureProductAndStockSchema();
   await ensureAttendanceSchema();
+  await ensureLocationTracksSchema();
   await ensureRouteSchema();
   await ensureTransactionSchema();
   await new Promise((resolve, reject) => {

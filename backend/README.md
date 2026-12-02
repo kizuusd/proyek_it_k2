@@ -26,6 +26,31 @@ Backend ini dibangun menggunakan **Node.js (Express)** dan terhubung langsung ke
 
 ---
 
+## Deploy dengan Docker Compose
+
+Gunakan Docker Engine dengan Docker Compose v2 atau lebih baru. Di root proyek, salin `.env.docker.example` menjadi `.env.docker` dengan `cp` atau `Copy-Item`. Isi `MYSQL_ROOT_PASSWORD` dan `MYSQL_APP_PASSWORD` dengan dua kata sandi yang berbeda. Gunakan tanda petik tunggal di file env agar karakter khusus seperti `$` dipertahankan. Jalankan perintah Compose dari folder `backend`.
+
+```bash
+cd backend
+docker compose --env-file ../.env.docker up --build -d --wait
+docker compose --env-file ../.env.docker ps
+curl http://127.0.0.1:8000/api/health
+```
+
+Saat MySQL pertama kali membuat volume, Compose memasang skema `db_tracking_sales` tanpa seed akun demo. Buat akun Owner dengan email yang akan dipakai untuk login. Simpan kata sandi acak yang ditampilkan oleh perintah ini.
+
+```bash
+docker compose --env-file ../.env.docker run --rm --no-deps backend node scripts/create-owner.js owner@example.com "Nama Owner"
+```
+
+API dipublikasikan di `127.0.0.1:8000` secara bawaan. Untuk akses publik, arahkan reverse proxy HTTPS ke alamat tersebut dan gunakan URL HTTPS dengan akhiran `/api` untuk `API_BASE_URL` pada build Flutter. Untuk pengujian LAN, setel `BACKEND_BIND_IP` ke alamat IP server. `BACKEND_PORT` mengatur port di sisi host.
+
+MySQL menggunakan volume `mysql_data` dan hanya dapat diakses melalui jaringan Compose. Nama proyek Compose `proyek_it_k2` mempertahankan volume dari konfigurasi sebelumnya di root proyek. `docker compose --env-file ../.env.docker down` menghentikan stack dan mempertahankan data. Hindari opsi `-v` bila ingin menyimpan data. Variabel kata sandi pada image MySQL berlaku pada inisialisasi pertama. Untuk merotasi kata sandi pada volume yang sudah ada, ubah juga akun di MySQL sebelum menerapkan nilai baru di file env.
+
+```bash
+docker compose --env-file ../.env.docker logs --tail=100 backend mysql
+```
+
 ## Menjalankan Backend
 
 Ikuti [panduan setup proyek](../README.md) untuk mengimpor skema pada database baru dan menjalankan Android.

@@ -1,10 +1,135 @@
 const express = require('express');
 const router = express.Router();
 const { pool } = require('../config/db');
-const { ensureUsersSchema, resolveActor, isManagerRole } = require('./userRoutes');
+const { ensureUsersSchema, resolveActor, resolveAuthenticatedUser, isManagerRole } = require('./userRoutes');
 const { ensureAttendanceSchema } = require('./attendanceRoutes');
 const { ensureRouteSchema } = require('./routeRoutes');
 const { ensureTransactionSchema } = require('./transactionRoutes');
+
+async function ensureLocationTracksSchema() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS location_tracks (
+      id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      sales_id BIGINT NOT NULL,
+      latitude DECIMAL(10,7) NOT NULL,
+      longitude DECIMAL(10,7) NOT NULL,
+      accuracy DECIMAL(10,2) DEFAULT NULL,
+      speed DECIMAL(10,2) DEFAULT NULL,
+      is_mock_location TINYINT NOT NULL DEFAULT 0,
+      recorded_at DATETIME NOT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY idx_location_sales_recorded (sales_id, recorded_at, id),
+      CONSTRAINT fk_location_sales_id FOREIGN KEY (sales_id) REFERENCES users (id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  const [indexes] = await pool.query("SHOW INDEX FROM location_tracks WHERE Key_name = 'idx_location_sales_recorded'");
+  if (indexes.length === 0) {
+    try {
+      await pool.query('ALTER TABLE location_tracks ADD INDEX idx_location_sales_recorded (sales_id, recorded_at, id)');
+    } catch (error) {
+      if (error.code !== 'ER_DUP_KEYNAME') throw error;
+    }
+  }
+}
+
+async function requireLocationSession(req, res, next) {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const actor = await resolveAuthenticatedUser(req);
+    if (!actor) return res.status(401).json({ message: 'Silakan masuk kembali untuk menggunakan monitoring posisi.' });
+    if (!actor.is_active || actor.membership_status !== 'aktif') {
+      return res.status(403).json({ message: 'Monitoring posisi tersedia untuk akun aktif.' });
+    }
+    req.locationActor = actor;
+    return next();
+  } catch (error) {
+    console.error('[monitoring] Gagal memeriksa sesi:', error);
+    return res.status(500).json({ message: 'Gagal memeriksa sesi monitoring posisi.' });
+  }
+}
+
+router.get('/positions', requireLocationSession, async (req, res) => {
+  const actor = req.locationActor;
+  const isManager = isManagerRole(actor);
+  if (!isManager && actor.role !== 'sales') {
+    return res.status(403).json({ message: 'Akun tidak memiliki akses ke monitoring posisi.' });
+  }
+
+  try {
+    const [rows] = await pool.query(`
+      SELECT u.id, u.name, u.kode_sales,
+             loc.latitude AS gps_lat, loc.longitude AS gps_lng,
+             UNIX_TIMESTAMP(loc.recorded_at) AS gps_time,
+             cin.checkin_lat AS in_lat, cin.checkin_lng AS in_lng,
+             UNIX_TIMESTAMP(cin.checkin_at) AS in_time,
+             cout.checkout_lat AS out_lat, cout.checkout_lng AS out_lng,
+             UNIX_TIMESTAMP(cout.checkout_at) AS out_time
+      FROM users u
+      LEFT JOIN location_tracks loc ON loc.id = (
+        SELECT id FROM location_tracks
+        WHERE sales_id = u.id ORDER BY recorded_at DESC, id DESC LIMIT 1
+      )
+      LEFT JOIN attendances cin ON cin.id = (
+        SELECT id FROM attendances WHERE sales_id = u.id
+          AND checkin_at IS NOT NULL AND checkin_lat IS NOT NULL AND checkin_lng IS NOT NULL
+        ORDER BY checkin_at DESC, id DESC LIMIT 1
+      )
+      LEFT JOIN attendances cout ON cout.id = (
+        SELECT id FROM attendances WHERE sales_id = u.id
+          AND checkout_at IS NOT NULL AND checkout_lat IS NOT NULL AND checkout_lng IS NOT NULL
+        ORDER BY checkout_at DESC, id DESC LIMIT 1
+      )
+      WHERE u.role = 'sales' AND u.deleted_at IS NULL ${isManager ? '' : 'AND u.id = ?'}
+      ORDER BY u.name, u.id
+    `, isManager ? [] : [actor.id]);
+
+    return res.json({ data: rows.map((row) => {
+      const candidates = [
+        { source: 'gps', latitude: row.gps_lat, longitude: row.gps_lng, time: row.gps_time },
+        { source: 'check_out', latitude: row.out_lat, longitude: row.out_lng, time: row.out_time },
+        { source: 'check_in', latitude: row.in_lat, longitude: row.in_lng, time: row.in_time },
+      ].filter((position) => position.time != null);
+      candidates.sort((a, b) => Number(b.time) - Number(a.time));
+      const latest = candidates[0];
+      return {
+        id: Number(row.id),
+        name: row.name,
+        kode_sales: row.kode_sales,
+        latitude: latest ? Number(latest.latitude) : null,
+        longitude: latest ? Number(latest.longitude) : null,
+        recorded_at: latest ? new Date(Number(latest.time) * 1000).toISOString() : null,
+        source: latest?.source ?? null,
+      };
+    }) });
+  } catch (error) {
+    console.error('[GET /api/monitoring/positions] Error:', error);
+    return res.status(500).json({ message: 'Gagal memuat posisi sales.' });
+  }
+});
+
+router.post('/positions', requireLocationSession, async (req, res) => {
+  if (req.locationActor.role !== 'sales') {
+    return res.status(403).json({ message: 'Hanya akun sales yang dapat mengirim posisi.' });
+  }
+  const { latitude, longitude, accuracy } = req.body ?? {};
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+      !Number.isFinite(longitude) || longitude < -180 || longitude > 180 ||
+      (accuracy != null && (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 99_999_999.99))) {
+    return res.status(400).json({ message: 'Koordinat atau akurasi lokasi tidak valid.' });
+  }
+
+  try {
+    await pool.query(
+      'INSERT INTO location_tracks (sales_id, latitude, longitude, accuracy, recorded_at) VALUES (?, ?, ?, ?, NOW())',
+      [req.locationActor.id, latitude, longitude, accuracy ?? null]
+    );
+    return res.status(201).json({ message: 'Posisi tersimpan.' });
+  } catch (error) {
+    console.error('[POST /api/monitoring/positions] Error:', error);
+    return res.status(500).json({ message: 'Gagal menyimpan posisi.' });
+  }
+});
 
 // --------------------------------------------------------
 // GET /api/monitoring/summary
@@ -192,4 +317,5 @@ router.get('/summary', async (req, res) => {
 
 module.exports = {
   router,
+  ensureLocationTracksSchema,
 };

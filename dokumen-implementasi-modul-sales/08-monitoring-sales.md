@@ -1,49 +1,14 @@
-# 08 — Modul Monitoring Sales
+# 08 — Modul Monitoring Posisi Sales
 
-## Tujuan
+Admin dan owner dapat melihat posisi terakhir setiap sales terdaftar pada peta [OpenStreetMap](https://www.openstreetmap.org/copyright). Marker membuka nama sales, sumber koordinat, dan waktu pencatatan. Daftar menampilkan juga sales yang belum memiliki koordinat.
 
-Menyediakan ringkasan aktivitas dan kinerja Sales berdasarkan data keanggotaan, absensi, jadwal, kunjungan, dan pencatatan penjualan yang sudah tersedia.
+Peta menggunakan tile vektor [OpenStreetMap Shortbread](https://vector.openstreetmap.org/shortbread_v1/tilejson.json) dengan gaya jalan terang dari [aset style peta](../assets/maps/osm_streets.json).
 
-## Fitur
+Sales dapat membuka **Monitoring Posisi** dan mengaktifkan **Bagikan posisi**. Setelah akses lokasi perangkat diizinkan, aplikasi mengirim sampel GPS setiap 30 detik selama halaman terbuka dan aplikasi aktif. Posisi terakhir tetap tersedia setelah berbagi dihentikan. Peta mengambil data terbaru setiap 15 detik dan dapat disegarkan dari tombol pada bilah judul.
 
-### Dashboard Admin/Koordinator
-- Jumlah Sales aktif.
-- Ringkasan kehadiran pada tanggal/periode terpilih.
-- Jumlah jadwal kunjungan.
-- Jumlah kunjungan selesai dan belum selesai.
-- Total omzet/hasil penjualan berdasarkan catatan yang disetujui.
-- Daftar aktivitas terbaru.
-- Filter berdasarkan periode dan Sales.
+## Penyimpanan dan akses
 
-### Dashboard Sales
-- Ringkasan absensi sendiri.
-- Jadwal kunjungan hari ini/berikutnya.
-- Status kunjungan.
-- Ringkasan catatan penjualan milik sendiri.
-- Status verifikasi catatan.
-
-## Indikator yang disarankan
-
-- **Kehadiran:** jumlah hari hadir dibanding hari kerja terjadwal.
-- **Penyelesaian kunjungan:** kunjungan selesai dibanding total kunjungan yang dijadwalkan.
-- **Omzet tercatat:** jumlah nilai transaksi yang sudah disetujui pada periode terpilih.
-- **Aktivitas:** jumlah kunjungan dan transaksi pada periode terpilih.
-
-Rumus harus ditampilkan atau didokumentasikan agar angka dashboard dapat dipahami. Jangan menganggap omzet sebagai laba atau komisi.
-
-## Aturan bisnis dan keamanan
-
-- Dashboard mengambil data dari modul sumber, bukan menyimpan salinan angka yang dapat berbeda dari data transaksi.
-- Terapkan filter hak akses: Sales hanya melihat data sendiri; Admin melihat seluruh data; Koordinator hanya melihat cakupan timnya jika aturan tersebut tersedia.
-- Gunakan rentang tanggal yang konsisten dan jelaskan zona waktu.
-- Data yang belum disetujui tidak boleh masuk ke total omzet disetujui.
-- Jangan menampilkan lokasi real-time atau data pribadi yang tidak dibutuhkan.
-- Sediakan kondisi ketika belum ada data.
-
-## Kriteria penerimaan
-
-- Angka ringkasan sesuai dengan data sumber.
-- Filter periode dan Sales berjalan.
-- Hak akses diterapkan di server.
-- Dashboard menampilkan status kosong jika belum ada data.
-- Data monitoring dapat ditelusuri ke absensi, jadwal, atau transaksi sumber.
+- `POST /api/monitoring/positions` menyimpan koordinat, akurasi, dan waktu server di tabel MySQL `location_tracks`. ID sales diambil dari sesi yang aktif. Backend membuat tabel jika belum tersedia saat startup.
+- `GET /api/monitoring/positions` membandingkan sampel GPS, koordinat check-in, dan koordinat check-out, lalu mengembalikan lokasi terbaru untuk setiap sales dalam cakupan akun. Data absensi lama dapat langsung ditampilkan apabila memiliki koordinat.
+- Kedua endpoint menggunakan token sesi backend. Admin dan owner dapat membaca posisi semua sales. Sales dapat membaca serta mengirim posisinya sendiri.
+- Di browser, gunakan localhost atau HTTPS agar browser dapat memberikan akses GPS.

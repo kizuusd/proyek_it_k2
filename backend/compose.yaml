@@ -1,0 +1,47 @@
+name: proyek_it_k2
+
+services:
+  backend:
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      - "${BACKEND_BIND_IP:-127.0.0.1}:${BACKEND_PORT:-8000}:8000"
+    environment:
+      TZ: "${APP_TIMEZONE:-Asia/Jakarta}"
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: db_tracking_sales
+      DB_USER: tracking_sales
+      DB_PASSWORD: "${MYSQL_APP_PASSWORD:?Isi MYSQL_APP_PASSWORD di .env.docker}"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  mysql:
+    build: ../database
+    restart: unless-stopped
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    environment:
+      TZ: "${APP_TIMEZONE:-Asia/Jakarta}"
+      MYSQL_DATABASE: db_tracking_sales
+      MYSQL_USER: tracking_sales
+      MYSQL_PASSWORD: "${MYSQL_APP_PASSWORD:?Isi MYSQL_APP_PASSWORD di .env.docker}"
+      MYSQL_ROOT_HOST: localhost
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?Isi MYSQL_ROOT_PASSWORD di .env.docker}"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$${MYSQL_PASSWORD}" mysql --protocol=TCP -h 127.0.0.1
+          --user="$${MYSQL_USER}" --database="$${MYSQL_DATABASE}"
+          --execute='SELECT 1 FROM users LIMIT 0' >/dev/null
+      interval: 5s
+      timeout: 5s
+      start_period: 45s
+      retries: 12
+
+volumes:
+  mysql_data:

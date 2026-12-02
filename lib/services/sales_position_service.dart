@@ -1,0 +1,115 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import 'auth_service.dart';
+import 'session_service.dart';
+
+class SalesPosition {
+  const SalesPosition({
+    required this.id,
+    required this.name,
+    required this.salesCode,
+    this.latitude,
+    this.longitude,
+    this.recordedAt,
+    this.source,
+  });
+
+  factory SalesPosition.fromJson(Map<String, dynamic> json) {
+    final id = json['id'] as int;
+    return SalesPosition(
+      id: id,
+      name: json['name'] as String,
+      salesCode:
+          (json['kode_sales'] as String?) ??
+          'SLS-${id.toString().padLeft(3, '0')}',
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      recordedAt: DateTime.tryParse(json['recorded_at'] as String? ?? ''),
+      source: json['source'] as String?,
+    );
+  }
+
+  final int id;
+  final String name;
+  final String salesCode;
+  final double? latitude;
+  final double? longitude;
+  final DateTime? recordedAt;
+  final String? source;
+
+  bool get hasPosition => latitude != null && longitude != null;
+}
+
+class SalesPositionException implements Exception {
+  const SalesPositionException(this.message);
+
+  final String message;
+}
+
+class SalesPositionService {
+  const SalesPositionService();
+
+  Future<List<SalesPosition>> loadPositions() async {
+    final headers = await _headers();
+    final baseUrl = await AuthService.resolveBaseUrl();
+    final response = await http
+        .get(Uri.parse('$baseUrl/monitoring/positions'), headers: headers)
+        .timeout(const Duration(seconds: 8));
+    final body = _decode(response, 200);
+    return (body['data'] as List).map((row) {
+      return SalesPosition.fromJson(row as Map<String, dynamic>);
+    }).toList();
+  }
+
+  Future<void> savePosition({
+    required double latitude,
+    required double longitude,
+    required double accuracy,
+  }) async {
+    final headers = await _headers();
+    final baseUrl = await AuthService.resolveBaseUrl();
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/monitoring/positions'),
+          headers: {...headers, 'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'latitude': latitude,
+            'longitude': longitude,
+            'accuracy': accuracy.isFinite && accuracy >= 0 ? accuracy : null,
+          }),
+        )
+        .timeout(const Duration(seconds: 8));
+    _decode(response, 201);
+  }
+
+  Future<Map<String, String>> _headers() async {
+    final token = await SessionService().getToken();
+    if (token == null) {
+      throw const SalesPositionException(
+        'Silakan masuk kembali untuk menggunakan monitoring posisi.',
+      );
+    }
+    return {'Accept': 'application/json', 'Authorization': 'Bearer $token'};
+  }
+
+  Map<String, dynamic> _decode(http.Response response, int expectedStatus) {
+    if (response.statusCode == 401) {
+      throw const SalesPositionException(
+        'Silakan masuk kembali melalui backend untuk menggunakan monitoring posisi.',
+      );
+    }
+    if (response.statusCode == 403) {
+      throw const SalesPositionException(
+        'Akun ini tidak memiliki akses ke monitoring posisi.',
+      );
+    }
+    if (response.statusCode != expectedStatus) {
+      throw StateError(
+        'Respons monitoring posisi tidak berhasil: ${response.statusCode}',
+      );
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+}

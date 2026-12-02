@@ -145,10 +145,10 @@ CREATE TABLE `location_tracks` (
   `accuracy` decimal(10,2) DEFAULT NULL COMMENT 'Akurasi GPS (meter)',
   `speed` decimal(10,2) DEFAULT NULL COMMENT 'Kecepatan gerak (km/h)',
   `is_mock_location` tinyint(4) NOT NULL DEFAULT 0 COMMENT 'Deteksi Fake GPS / mock provider',
-  `recorded_at` datetime NOT NULL COMMENT 'Waktu sampel koordinat HP',
+  `recorded_at` datetime NOT NULL COMMENT 'Waktu koordinat dicatat di server',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp() COMMENT 'Diterima di server',
   PRIMARY KEY (`id`),
-  KEY `fk_location_sales_id_idx` (`sales_id`),
+  KEY `idx_location_sales_recorded` (`sales_id`, `recorded_at`, `id`),
   CONSTRAINT `fk_location_sales_id` FOREIGN KEY (`sales_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Telemetri tracking koordinat GPS posisi sales secara real time - FR06, NFR02';
 
@@ -413,6 +413,7 @@ CREATE TABLE `visit_logs` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Log check-in & check-out kunjungan nyata sales di outlet - FR04, FR06';
 
 -- --------------------------------------------------------
+-- BEGIN DEMO USERS
 -- Data Akun Pengguna (Owner/Superadmin, Administrator, Sales)
 -- Password default: password123
 -- --------------------------------------------------------
