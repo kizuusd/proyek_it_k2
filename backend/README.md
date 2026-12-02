@@ -51,6 +51,22 @@ MySQL menggunakan volume `mysql_data` dan hanya dapat diakses melalui jaringan C
 docker compose --env-file ../.env.docker logs --tail=100 backend mysql
 ```
 
+## Reverse proxy Nginx
+
+[Konfigurasi Nginx](nginx/tracking-sales.conf) dipasang pada host yang menjalankan Docker Compose. Konfigurasi ini meneruskan `/api/` ke `127.0.0.1:8000`. Jika `BACKEND_PORT` diubah, samakan port pada `proxy_pass`.
+
+Pada server Linux dengan Nginx yang memuat `/etc/nginx/conf.d/*.conf`, salin file dari root proyek. Atur `server_name` ke domain API atau alamat IP server sebelum memuat ulang Nginx.
+
+```bash
+sudo install -m 0644 backend/nginx/tracking-sales.conf /etc/nginx/conf.d/tracking-sales.conf
+sudoedit /etc/nginx/conf.d/tracking-sales.conf
+sudo nginx -t
+sudo systemctl reload nginx
+curl -H 'Host: api.example.com' http://127.0.0.1/api/health
+```
+
+Ganti `api.example.com` pada perintah uji dengan nilai `server_name`. Untuk akses publik, gunakan sertifikat TLS domain tersebut dan arahkan `API_BASE_URL` Flutter ke `https://domain-api/api`.
+
 ## Menjalankan Backend
 
 Ikuti [panduan setup proyek](../README.md) untuk mengimpor skema pada database baru dan menjalankan Android.
