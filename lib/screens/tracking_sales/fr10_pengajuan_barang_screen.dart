@@ -6,6 +6,7 @@ import '../../providers/auth_provider.dart';
 import '../../services/inventory_service.dart';
 import '../../services/stock_batch_service.dart';
 import '../../services/transaction_service.dart';
+import '../../widgets/searchable_product_picker.dart';
 import '../../widgets/user_avatar.dart';
 import 'fr05_pendapatan_screen.dart';
 import 'fr11_profil_screen.dart';
@@ -26,7 +27,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
   bool _isSubmitting = false;
 
   String _selectedStatusFilter = 'Semua';
-  String? _selectedDateFilter;
+  String? _selectedDateFilter = StockBatchService.todayYmd();
 
   @override
   void initState() {
@@ -253,35 +254,12 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                             color: kTextColor),
                       ),
                       const SizedBox(height: 8),
-                      DropdownButtonFormField<int>(
-                        initialValue: selectedProd.id,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: 'Pilih Barang',
-                          filled: true,
-                          fillColor: const Color(0xFFF8FAFC),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
-                        ),
-                        items: activeProducts
-                            .map(
-                              (p) => DropdownMenuItem<int>(
-                                value: p.id,
-                                child: Text(
-                                  '${p.namaBarang} (${p.satuan} • ${p.formattedHarga})',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 13),
-                                ),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (val) {
-                          if (val != null) {
-                            setDialogState(() {
-                              selectedProd =
-                                  activeProducts.firstWhere((p) => p.id == val);
-                            });
-                          }
+                      SearchableProductPickerField(
+                        products: activeProducts,
+                        selectedProduct: selectedProd,
+                        labelText: 'Pilih Barang',
+                        onSelected: (picked) {
+                          setDialogState(() => selectedProd = picked);
                         },
                       ),
                       const SizedBox(height: 10),
@@ -1114,7 +1092,12 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                               icon: const Icon(Icons.calendar_today_outlined,
                                   size: 15),
                               label: Text(
-                                _selectedDateFilter ?? 'Tanggal',
+                                _selectedDateFilter == null
+                                    ? 'Semua Tanggal'
+                                    : (_selectedDateFilter ==
+                                            StockBatchService.todayYmd()
+                                        ? 'Hari Ini ($_selectedDateFilter)'
+                                        : _selectedDateFilter!),
                                 style: const TextStyle(fontSize: 11.5),
                               ),
                               onPressed: () async {
@@ -1136,9 +1119,18 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                             ),
                             if (_selectedDateFilter != null)
                               IconButton(
+                                tooltip: 'Tampilkan Semua Tanggal',
                                 icon: const Icon(Icons.close, size: 18),
                                 onPressed: () =>
                                     setState(() => _selectedDateFilter = null),
+                              )
+                            else
+                              TextButton(
+                                onPressed: () => setState(() =>
+                                    _selectedDateFilter =
+                                        StockBatchService.todayYmd()),
+                                child: const Text('Hari Ini',
+                                    style: TextStyle(fontSize: 11.5)),
                               ),
                           ],
                         ),
@@ -1238,13 +1230,16 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
   }
 
   Widget _buildStatsGrid() {
-    final total = _batches.length;
+    final scoped = (_selectedDateFilter != null && _selectedDateFilter!.isNotEmpty)
+        ? _batches.where((b) => b.tanggal == _selectedDateFilter).toList()
+        : _batches;
+    final total = scoped.length;
     final menunggu =
-        _batches.where((b) => b.statusReview == StatusReviewBatch.menunggu).length;
-    final ditinjauAdmin = _batches
+        scoped.where((b) => b.statusReview == StatusReviewBatch.menunggu).length;
+    final ditinjauAdmin = scoped
         .where((b) => b.statusReview == StatusReviewBatch.ditinjauAdmin)
         .length;
-    final disetujuiOwner = _batches
+    final disetujuiOwner = scoped
         .where((b) => b.statusReview == StatusReviewBatch.disetujuiOwner)
         .length;
 

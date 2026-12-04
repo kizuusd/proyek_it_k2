@@ -22,6 +22,7 @@ import 'package:shop_app/services/monitoring_service.dart';
 import 'package:shop_app/services/route_service.dart';
 import 'package:shop_app/services/stock_batch_service.dart';
 import 'package:shop_app/services/transaction_service.dart';
+import 'package:shop_app/widgets/searchable_product_picker.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -813,10 +814,11 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
+      final today = StockBatchService.todayYmd();
       final batch = StockBatch(
         id: 50,
         kodeBatch: 'BATCH-20261126-050',
-        tanggal: '2026-11-26',
+        tanggal: today,
         salesId: 3,
         salesName: 'Muhammad Ulil Abshor',
         statusReview: StatusReviewBatch.disetujuiOwner,
@@ -834,7 +836,28 @@ void main() {
           ),
         ],
       );
-      await StockBatchService.saveCached([batch]);
+      final oldBatch = StockBatch(
+        id: 49,
+        kodeBatch: 'BATCH-OLD-049',
+        tanggal: '2026-01-01',
+        salesId: 3,
+        salesName: 'Muhammad Ulil Abshor',
+        statusReview: StatusReviewBatch.disetujuiOwner,
+        statusOpname: StatusOpnameBatch.belumOpname,
+        items: [
+          StockBatchItem(
+            id: 4901,
+            batchId: 49,
+            productId: 1,
+            kodeBarang: 'BRG-001',
+            namaBarang: 'Plastik Kresek 1kg',
+            satuan: 'Pack',
+            hargaSatuan: 15000,
+            qtyDiambil: 4,
+          ),
+        ],
+      );
+      await StockBatchService.saveCached([batch, oldBatch]);
 
       final adminProvider = AuthProvider();
       await tester.runAsync(() async {
@@ -850,6 +873,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('BATCH-20261126-050'), findsOneWidget);
+      expect(find.text('BATCH-OLD-049'), findsNothing);
       expect(find.text('Stok Opname Batch'), findsOneWidget);
 
       await tester.tap(find.text('Stok Opname Batch'));
@@ -863,6 +887,86 @@ void main() {
 
       expect(find.text('VALID'), findsOneWidget);
       expect(find.text('Rp 105.000'), findsWidgets);
+    });
+
+    testWidgets('FR05 Catat Penjualan modal supports searching product by name and category',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1280, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await InventoryService.saveCachedProducts([
+        ProductItem(
+          id: 1,
+          kodeBarang: 'BRG-001',
+          namaBarang: 'Plastik Kresek 1kg',
+          kategori: 'Plastik',
+          harga: 15000,
+          stokGudang: 100,
+          isActive: true,
+        ),
+        ProductItem(
+          id: 2,
+          kodeBarang: 'BRG-002',
+          namaBarang: 'Minyak Goreng 1L',
+          kategori: 'Sembako',
+          harga: 18500,
+          stokGudang: 80,
+          isActive: true,
+        ),
+      ]);
+
+      final salesProvider = AuthProvider();
+      await tester.runAsync(() async {
+        await salesProvider.login('sales@majubersama.com', 'password123');
+      });
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [ChangeNotifierProvider<AuthProvider>.value(value: salesProvider)],
+          child: const MaterialApp(home: FR05PendapatanScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Catat Penjualan'));
+      await tester.pumpAndSettle();
+
+      // Buka picker barang
+      await tester.tap(find.byType(SearchableProductPickerField));
+      await tester.pumpAndSettle();
+
+      // Filter kategori Sembako dan cari berdasarkan nama di dalam dialog picker
+      final pickerDialog = find.byType(Dialog).last;
+      await tester.tap(find.descendant(
+        of: pickerDialog,
+        matching: find.widgetWithText(ChoiceChip, 'Sembako'),
+      ));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: pickerDialog, matching: find.text('Plastik Kresek 1kg')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: pickerDialog, matching: find.text('Minyak Goreng 1L')),
+        findsOneWidget,
+      );
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Cari nama barang atau kategori...'),
+        'Minyak',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(
+        of: pickerDialog,
+        matching: find.text('Minyak Goreng 1L'),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Minyak Goreng 1L (Sembako'), findsOneWidget);
     });
   });
 

@@ -568,10 +568,11 @@ void main() {
       await ownerProvider.login('owner@majubersama.com', 'password123');
     });
 
+    final today = StockBatchService.todayYmd();
     final dummyBatch = StockBatch(
       id: 99,
       kodeBatch: 'BATCH-20261126-099',
-      tanggal: '2026-11-26',
+      tanggal: today,
       salesId: 3,
       salesName: 'Muhammad Ulil Abshor',
       salesEmail: 'sales@majubersama.com',
@@ -591,7 +592,26 @@ void main() {
         ),
       ],
     );
-    await StockBatchService.saveCached([dummyBatch]);
+    final oldBatch = StockBatch(
+      id: 98,
+      kodeBatch: 'BATCH-OLD-098',
+      tanggal: '2026-01-01',
+      salesId: 3,
+      salesName: 'Muhammad Ulil Abshor',
+      items: [
+        StockBatchItem(
+          id: 9801,
+          batchId: 98,
+          productId: 1,
+          kodeBarang: 'BRG-001',
+          namaBarang: 'Plastik Kresek 1kg',
+          satuan: 'Pack',
+          hargaSatuan: 15000,
+          qtyDiambil: 5,
+        ),
+      ],
+    );
+    await StockBatchService.saveCached([dummyBatch, oldBatch]);
 
     // 1. Admin meninjau batch terlebih dahulu
     await tester.pumpWidget(
@@ -608,6 +628,8 @@ void main() {
 
     expect(find.text('Tinjauan Pengajuan Barang (Batch)'), findsOneWidget);
     expect(find.text('Profil Admin'), findsOneWidget);
+    expect(find.text('BATCH-20261126-099'), findsOneWidget);
+    expect(find.text('BATCH-OLD-098'), findsNothing);
     expect(find.text('Tinjau Admin'), findsOneWidget);
     expect(find.text('Ajukan Batch Barang'), findsNothing);
 

@@ -7,6 +7,7 @@ import '../../services/auth_service.dart';
 import '../../services/inventory_service.dart';
 import '../../services/stock_batch_service.dart';
 import '../../services/transaction_service.dart';
+import '../../widgets/searchable_product_picker.dart';
 
 class FR05PendapatanScreen extends StatefulWidget {
   const FR05PendapatanScreen({Key? key}) : super(key: key);
@@ -27,7 +28,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
   String _txStatusFilter = 'Semua'; // Semua, Menunggu, Disetujui, Ditolak
   int? _salesFilterId;
   int? _productFilterId;
-  String? _dateFilter;
+  String? _dateFilter = StockBatchService.todayYmd();
 
   @override
   void initState() {
@@ -660,33 +661,12 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  DropdownButtonFormField<int>(
-                    initialValue: selectedProd.id,
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      labelText: 'Pilih Produk Aktif',
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10)),
-                    ),
-                    items: activeProducts
-                        .map(
-                          (p) => DropdownMenuItem<int>(
-                            value: p.id,
-                            child: Text(
-                              '${p.namaBarang} (${p.formattedHarga}/${p.satuan})',
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12.5),
-                            ),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (val) {
-                      if (val != null) {
-                        setDialogState(() {
-                          selectedProd =
-                              activeProducts.firstWhere((p) => p.id == val);
-                        });
-                      }
+                  SearchableProductPickerField(
+                    products: activeProducts,
+                    selectedProduct: selectedProd,
+                    labelText: 'Pilih Produk Aktif',
+                    onSelected: (picked) {
+                      setDialogState(() => selectedProd = picked);
                     },
                   ),
                   const SizedBox(height: 8),
@@ -1240,7 +1220,12 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                         ),
                         icon:
                             const Icon(Icons.calendar_today_outlined, size: 15),
-                        label: Text(_dateFilter ?? 'Tanggal',
+                        label: Text(
+                            _dateFilter == null
+                                ? 'Semua Tanggal'
+                                : (_dateFilter == StockBatchService.todayYmd()
+                                    ? 'Hari Ini ($_dateFilter)'
+                                    : _dateFilter!),
                             style: const TextStyle(fontSize: 11.5)),
                         onPressed: () async {
                           final picked = await showDatePicker(
@@ -1260,8 +1245,16 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                       ),
                       if (_dateFilter != null)
                         IconButton(
+                          tooltip: 'Tampilkan Semua Tanggal',
                           icon: const Icon(Icons.close, size: 18),
                           onPressed: () => setState(() => _dateFilter = null),
+                        )
+                      else
+                        TextButton(
+                          onPressed: () => setState(
+                              () => _dateFilter = StockBatchService.todayYmd()),
+                          child: const Text('Hari Ini',
+                              style: TextStyle(fontSize: 11.5)),
                         ),
                     ],
                   ),
