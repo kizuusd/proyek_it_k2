@@ -125,6 +125,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
         ),
       );
       if (source == null || !mounted) return;
+      attendanceDebug.event('Membuka sumber foto: ${source.name}');
       final image = await ImagePicker().pickImage(
         source: source,
         maxWidth: 1280,
@@ -136,8 +137,10 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
         throw Exception('Ukuran foto maksimal 900 KB. Pilih foto lain.');
       }
       final bytes = await image.readAsBytes();
+      attendanceDebug.event('Foto bukti siap');
       if (mounted) setState(() => _attendancePhoto = bytes);
     } catch (error) {
+      attendanceDebug.failure('Memilih foto bukti', error);
       if (!mounted) return;
       final message = error is Exception && error.toString().startsWith('Exception: ')
           ? error.toString().substring(11)
@@ -152,11 +155,14 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
     final photo = _attendancePhoto;
     if (photo == null) throw Exception('Pilih foto bukti absensi terlebih dahulu.');
     if (!await Geolocator.isLocationServiceEnabled()) {
+      attendanceDebug.event('Layanan lokasi perangkat nonaktif');
       throw Exception('Aktifkan layanan lokasi (GPS), lalu coba lagi.');
     }
     var permission = await Geolocator.checkPermission();
+    attendanceDebug.event('Izin lokasi: ${permission.name}');
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
+      attendanceDebug.event('Hasil permintaan izin lokasi: ${permission.name}');
     }
     if (permission == LocationPermission.deniedForever) {
       throw Exception('Izinkan akses lokasi di pengaturan aplikasi, lalu coba lagi.');
@@ -164,6 +170,8 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
     if (permission == LocationPermission.denied) {
       throw Exception('Izin lokasi diperlukan untuk absensi.');
     }
+    final gpsTimer = Stopwatch()..start();
+    attendanceDebug.event('Mengambil lokasi GPS (batas 20 detik)');
     try {
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
@@ -171,12 +179,14 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
           timeLimit: Duration(seconds: 20),
         ),
       );
+      attendanceDebug.event('Lokasi GPS diperoleh (${gpsTimer.elapsedMilliseconds} ms)');
       return AttendanceEvidence(
         photo: photo,
         latitude: position.latitude,
         longitude: position.longitude,
       );
-    } on TimeoutException {
+    } on TimeoutException catch (error) {
+      attendanceDebug.failure('Mengambil GPS setelah ${gpsTimer.elapsedMilliseconds} ms', error);
       throw Exception('Lokasi belum ditemukan. Coba lagi di area dengan sinyal GPS yang lebih baik.');
     }
   }
@@ -185,6 +195,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
     final user = context.read<AuthProvider>().currentUser;
     if (user == null || user.id == null) return;
 
+    attendanceDebug.event('Check-in dimulai');
     setState(() => _isSubmitting = true);
     try {
       final evidence = await _collectAttendanceEvidence();
@@ -197,6 +208,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
         catatan: _noteCtrl.text.trim(),
         evidence: evidence,
       );
+      attendanceDebug.event('Check-in berhasil disimpan');
       if (!mounted) return;
       _noteCtrl.clear();
       _attendancePhoto = null;
@@ -212,6 +224,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
         ),
       );
     } catch (e) {
+      attendanceDebug.failure('Check-in', e);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -229,6 +242,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
     final user = context.read<AuthProvider>().currentUser;
     if (user == null || user.id == null) return;
 
+    attendanceDebug.event('Check-out dimulai');
     setState(() => _isSubmitting = true);
     try {
       final evidence = await _collectAttendanceEvidence();
@@ -238,6 +252,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
         salesEmail: user.email,
         evidence: evidence,
       );
+      attendanceDebug.event('Check-out berhasil disimpan');
       if (!mounted) return;
       _attendancePhoto = null;
       await _loadData();
@@ -252,6 +267,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
         ),
       );
     } catch (e) {
+      attendanceDebug.failure('Check-out', e);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

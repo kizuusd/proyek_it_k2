@@ -37,13 +37,15 @@ docker compose --env-file ../.env.docker ps
 curl http://127.0.0.1:8000/api/health
 ```
 
-Saat MySQL pertama kali membuat volume, Compose memasang skema `db_tracking_sales` tanpa seed akun demo. Buat akun Owner dengan email yang akan dipakai untuk login. Simpan kata sandi acak yang ditampilkan oleh perintah ini.
+Setelah MySQL siap, jalankan seed dari folder `backend` untuk membuat `owner@majubersama.com` (Owner) dan `admin@majubersama.com` (Admin). Perintah ini juga bisa digunakan pada volume yang sudah berisi data.
 
 ```bash
-docker compose --env-file ../.env.docker run --rm --no-deps backend node scripts/create-owner.js owner@example.com "Nama Owner"
+docker compose --env-file ../.env.docker run --rm --build --no-deps backend npm run seed:accounts
 ```
 
-API dipublikasikan di `127.0.0.1:8000` secara bawaan. Untuk akses publik, arahkan reverse proxy HTTPS ke alamat tersebut dan gunakan URL HTTPS dengan akhiran `/api` untuk `API_BASE_URL` pada build Flutter. Untuk pengujian LAN, setel `BACKEND_BIND_IP` ke alamat IP server. `BACKEND_PORT` mengatur port di sisi host.
+Simpan kata sandi acak yang muncul di terminal untuk setiap akun baru. Jika seed dijalankan kembali, akun yang sudah ada mempertahankan kata sandi, peran, dan statusnya. Untuk backend yang dijalankan langsung dengan Node.js, gunakan `npm run seed:accounts` dari folder `backend`.
+
+Compose memublikasikan backend di `127.0.0.1:8000` secara bawaan. `BACKEND_PORT` mengatur port di sisi host. Aplikasi Flutter mengakses API melalui `https://monsales.detectpadi.my.id/api`.
 
 MySQL menggunakan volume `mysql_data` dan hanya dapat diakses melalui jaringan Compose. Nama proyek Compose `proyek_it_k2` mempertahankan volume dari konfigurasi sebelumnya di root proyek. `docker compose --env-file ../.env.docker down` menghentikan stack dan mempertahankan data. Hindari opsi `-v` bila ingin menyimpan data. Variabel kata sandi pada image MySQL berlaku pada inisialisasi pertama. Untuk merotasi kata sandi pada volume yang sudah ada, ubah juga akun di MySQL sebelum menerapkan nilai baru di file env.
 
@@ -53,7 +55,7 @@ docker compose --env-file ../.env.docker logs --tail=100 backend mysql
 
 ## Reverse proxy Nginx
 
-[Konfigurasi Nginx](nginx/tracking-sales.conf) dipasang pada host yang menjalankan Docker Compose. Konfigurasi ini meneruskan `/api/` ke `127.0.0.1:8000`. Jika `BACKEND_PORT` diubah, samakan port pada `proxy_pass`.
+[Konfigurasi Nginx](nginx/tracking-sales.conf) dipasang pada host yang menjalankan Docker Compose. Untuk domain `monsales.detectpadi.my.id`, Nginx meneruskan `/api/` ke `127.0.0.1:8739`. Jalankan perintah Compose di atas dengan `BACKEND_PORT=8739` di shell VPS agar port host sesuai.
 
 Pada server Linux dengan Nginx yang memuat `/etc/nginx/conf.d/*.conf`, salin file dari root proyek. Atur `server_name` ke domain API atau alamat IP server sebelum memuat ulang Nginx.
 
@@ -62,10 +64,10 @@ sudo install -m 0644 backend/nginx/tracking-sales.conf /etc/nginx/conf.d/trackin
 sudoedit /etc/nginx/conf.d/tracking-sales.conf
 sudo nginx -t
 sudo systemctl reload nginx
-curl -H 'Host: api.example.com' http://127.0.0.1/api/health
+curl -H 'Host: monsales.detectpadi.my.id' http://127.0.0.1/api/health
 ```
 
-Ganti `api.example.com` pada perintah uji dengan nilai `server_name`. Untuk akses publik, gunakan sertifikat TLS domain tersebut dan arahkan `API_BASE_URL` Flutter ke `https://domain-api/api`.
+Setelah DNS dan TLS aktif, periksa akses dari luar VPS dengan `curl https://monsales.detectpadi.my.id/api/health`.
 
 ## Menjalankan Backend
 

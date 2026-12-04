@@ -1,5 +1,4 @@
-const bcrypt = require('bcryptjs');
-const { randomBytes } = require('node:crypto');
+const { createAccount } = require('./create-account');
 const { pool } = require('../config/db');
 
 async function createOwner() {
@@ -9,12 +8,7 @@ async function createOwner() {
     throw new Error('Gunakan: node scripts/create-owner.js <email> [nama]');
   }
 
-  const password = randomBytes(18).toString('base64url');
-  const passwordHash = await bcrypt.hash(password, 12);
-  await pool.execute(
-    "INSERT INTO users (name, email, password, role, is_active) VALUES (?, ?, ?, 'superadmin', 1)",
-    [name, email, passwordHash]
-  );
+  const password = await createAccount(name, email, 'superadmin');
 
   console.log('Akun Owner dibuat.');
   console.log('Email: ' + email);

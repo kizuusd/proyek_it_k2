@@ -3,7 +3,10 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'auth_service.dart';
+import 'feature_debug_log.dart';
 import 'session_service.dart';
+
+const positionDebug = FeatureDebugLog('Posisi Sales');
 
 class SalesPosition {
   const SalesPosition({
@@ -54,9 +57,12 @@ class SalesPositionService {
   Future<List<SalesPosition>> loadPositions() async {
     final headers = await _headers();
     final baseUrl = await AuthService.resolveBaseUrl();
-    final response = await http
-        .get(Uri.parse('$baseUrl/monitoring/positions'), headers: headers)
-        .timeout(const Duration(seconds: 8));
+    final uri = Uri.parse('$baseUrl/monitoring/positions');
+    final response = await positionDebug.request(
+      'GET /monitoring/positions',
+      uri,
+      () => http.get(uri, headers: headers).timeout(const Duration(seconds: 8)),
+    );
     final body = _decode(response, 200);
     return (body['data'] as List).map((row) {
       return SalesPosition.fromJson(row as Map<String, dynamic>);
@@ -70,23 +76,29 @@ class SalesPositionService {
   }) async {
     final headers = await _headers();
     final baseUrl = await AuthService.resolveBaseUrl();
-    final response = await http
-        .post(
-          Uri.parse('$baseUrl/monitoring/positions'),
-          headers: {...headers, 'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'latitude': latitude,
-            'longitude': longitude,
-            'accuracy': accuracy.isFinite && accuracy >= 0 ? accuracy : null,
-          }),
-        )
-        .timeout(const Duration(seconds: 8));
+    final uri = Uri.parse('$baseUrl/monitoring/positions');
+    final response = await positionDebug.request(
+      'POST /monitoring/positions',
+      uri,
+      () => http
+          .post(
+            uri,
+            headers: {...headers, 'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'latitude': latitude,
+              'longitude': longitude,
+              'accuracy': accuracy.isFinite && accuracy >= 0 ? accuracy : null,
+            }),
+          )
+          .timeout(const Duration(seconds: 8)),
+    );
     _decode(response, 201);
   }
 
   Future<Map<String, String>> _headers() async {
     final token = await SessionService().getToken();
     if (token == null) {
+      positionDebug.event('Request dilewati karena sesi belum tersedia');
       throw const SalesPositionException(
         'Silakan masuk kembali untuk menggunakan monitoring posisi.',
       );

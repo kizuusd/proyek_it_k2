@@ -46,7 +46,7 @@ Respons `status: OK` berarti backend terhubung ke MySQL. Jika server berhenti sa
 
 ## 4. Jalankan Flutter
 
-Buka terminal kedua di root proyek:
+Android (ponsel dan emulator), web, dan desktop menggunakan `https://monsales.detectpadi.my.id/api` secara bawaan. Untuk menjalankan aplikasi dengan API produksi, cukup siapkan Flutter dan jalankan perintah berikut dari root proyek.
 
 ```powershell
 flutter pub get
@@ -57,25 +57,21 @@ Pilih salah satu cara menjalankan aplikasi:
 
 | Target | Perintah |
 | --- | --- |
-| Android lewat USB | Aktifkan USB debugging dan setujui prompt di ponsel. Jalankan `adb devices`, lalu `adb reverse tcp:8000 tcp:8000` dan `flutter run`. |
-| Android Emulator bawaan Android Studio | Jalankan emulator, lalu `flutter run`. Backend di komputer dapat diakses lewat `10.0.2.2:8000`. |
+| Android lewat USB | Aktifkan USB debugging, setujui prompt di ponsel, lalu jalankan `flutter run -d ID_PERANGKAT`. Gunakan ID dari `flutter devices`. |
+| Android Emulator bawaan Android Studio | Jalankan emulator, lalu `flutter run -d ID_EMULATOR`. |
 | Chrome | Jalankan `flutter run -d chrome`. |
 
-Jika beberapa perangkat tersambung, pilih perangkat dengan `adb -s ID_PERANGKAT reverse tcp:8000 tcp:8000` dan `flutter run -d ID_PERANGKAT`. ADB tersedia di folder `platform-tools` pada Android SDK.
-
-Untuk server atau port yang berbeda, tetapkan URL API secara eksplisit. Sertakan akhiran `/api`.
+Untuk membuat APK yang memakai API produksi, jalankan perintah berikut.
 
 ```powershell
-flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8001/api
+flutter build apk --release
 ```
 
-Untuk contoh port 8001 lewat USB, jalankan juga `adb reverse tcp:8001 tcp:8001`. Untuk emulator, gunakan `10.0.2.2` sebagai host. Flutter akan membuat `android/local.properties` berdasarkan SDK di komputer yang menjalankan build.
-
-Untuk uji LAN, setel `HOST=0.0.0.0` di `backend/.env`, mulai ulang backend, lalu masukkan alamat IP komputer server pada `API_BASE_URL`. Komputer dan ponsel perlu berada di jaringan yang sama, dan firewall perlu mengizinkan port yang dipilih. Gunakan akun demo hanya untuk pengujian lokal.
+Untuk memakai server pengujian, berikan URL lengkap dengan akhiran `/api` lewat `--dart-define=API_BASE_URL=...` saat menjalankan atau membangun aplikasi.
 
 ## Akun dan pengujian
 
-Login email tersedia lewat akun demo `owner@majubersama.com`, `admin@majubersama.com`, dan `sales@majubersama.com`. Kata sandi seed ada di [panduan database](database/README.md). Pengujian kamera dan lokasi dilakukan di Android setelah memberikan izin saat diminta.
+Untuk API produksi, masuk dengan akun yang terdaftar di server. Database lokal yang diisi dengan seed menyediakan akun demo `owner@majubersama.com`, `admin@majubersama.com`, dan `sales@majubersama.com`. Kata sandi seed ada di [panduan database](database/README.md). Pengujian kamera dan lokasi dilakukan di Android setelah memberikan izin saat diminta.
 
 ```powershell
 flutter test

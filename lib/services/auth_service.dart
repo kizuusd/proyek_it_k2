@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -30,100 +29,21 @@ class AuthService {
   Future<void>? _mockUsersLoad;
   final List<MembershipStatusLog> _mockStatusLogs = [];
 
-  static const String baseUrl = 'http://127.0.0.1:8000/api';
-  static const String androidBaseUrl = 'http://10.0.2.2:8000/api';
+  static const String baseUrl = 'https://monsales.detectpadi.my.id/api';
   static const String _configuredApiUrl = String.fromEnvironment('API_BASE_URL');
   static final String _apiOverride =
       _configuredApiUrl.trim().replaceFirst(RegExp(r'/+$'), '');
+  static final String activeBaseUrl =
+      _apiOverride.isEmpty ? baseUrl : _apiOverride;
 
-  static String? _resolvedBaseUrl;
-  static Future<String>? _resolvingFuture;
+  static Future<String> resolveBaseUrl() async => activeBaseUrl;
 
-  static List<String> get candidateBaseUrls {
-    if (_apiOverride.isNotEmpty) return [_apiOverride];
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return const [baseUrl, androidBaseUrl];
-    }
-    return const [baseUrl];
-  }
-
-  static String get activeBaseUrl => _resolvedBaseUrl ?? candidateBaseUrls.first;
-
-  static Future<String> resolveBaseUrl({bool forceRefresh = false}) async {
-    final candidates = candidateBaseUrls;
-    if (candidates.length == 1 || _isTestEnv) return activeBaseUrl;
-    if (!forceRefresh && _resolvedBaseUrl != null) return _resolvedBaseUrl!;
-    if (_resolvingFuture != null) return _resolvingFuture!;
-
-    final future = _probeBaseUrls(candidates);
-    _resolvingFuture = future;
-    try {
-      final resolved = await future;
-      _resolvedBaseUrl = resolved;
-      return resolved;
-    } finally {
-      _resolvingFuture = null;
-    }
-  }
-
-  static Future<String> _probeBaseUrls(List<String> candidates) {
-    final result = Completer<String>();
-    var remaining = candidates.length;
-
-    for (final url in candidates) {
-      unawaited(() async {
-        try {
-          final response = await http
-              .get(Uri.parse('$url/health'))
-              .timeout(const Duration(milliseconds: 2500));
-          if (response.statusCode == 200 && !result.isCompleted) {
-            final data = jsonDecode(response.body);
-            if (data is Map && data['status'] == 'OK') result.complete(url);
-          }
-        } catch (_) {
-          // Coba kandidat lain bila endpoint ini tidak tersedia.
-        } finally {
-          if (--remaining == 0 && !result.isCompleted) {
-            result.complete(candidates.first);
-          }
-        }
-      }());
-    }
-    return result.future;
-  }
-
-  /// Menjalankan HTTP request dengan auto-failover ke seluruh kandidat URL lokal
-  /// apabila URL aktif mengalami Connection refused / Timeout.
-  static Future<http.Response> requestWithFailover(
+  static Future<http.Response> request(
     Future<http.Response> Function(String baseUrl) requestFn,
-  ) async {
-    await resolveBaseUrl();
-    final tried = <String>{};
-    final firstUrl = activeBaseUrl;
-    tried.add(firstUrl);
-
-    try {
-      return await requestFn(firstUrl);
-    } catch (_) {
-      // Coba kandidat URL lain secara berurutan jika URL pertama gagal (misal USB dicabut / IP berubah)
-      Object? lastError;
-      for (final candidate in candidateBaseUrls) {
-        if (tried.contains(candidate)) continue;
-        tried.add(candidate);
-        try {
-          final response = await requestFn(candidate);
-          _resolvedBaseUrl = candidate;
-          return response;
-        } catch (e) {
-          lastError = e;
-        }
-      }
-      throw lastError ?? Exception('Tidak dapat terhubung ke server backend.');
-    }
-  }
+  ) => requestFn(activeBaseUrl);
 
   // Flag apakah menggunakan mock in-memory untuk pengujian cepat
-  // Default false agar terhubung langsung ke backend Node.js & MySQL lokal
+  // Default false agar terhubung langsung ke backend Node.js & MySQL
   bool useMock = false;
 
   static bool get _isTestEnv {
@@ -302,7 +222,7 @@ class AuthService {
     if (!shouldUseMock) {
       http.Response? response;
       try {
-        response = await requestWithFailover(
+        response = await request(
           (base) => http
               .post(
                 Uri.parse('$base/auth/login'),
@@ -430,11 +350,11 @@ class AuthService {
       idToken = googleAuth.idToken;
     }
 
-    // 1. Hubungkan ke backend Node.js (MySQL db_tracking_sales) dengan auto-failover
+    // 1. Hubungkan ke backend Node.js (MySQL db_tracking_sales)
     if (!shouldUseMock) {
       http.Response? response;
       try {
-        response = await requestWithFailover(
+        response = await request(
           (base) => http
               .post(
                 Uri.parse('$base/auth/google-login'),
@@ -448,7 +368,7 @@ class AuthService {
               .timeout(const Duration(seconds: 6)),
         );
       } catch (_) {
-        // Fallback ke autentikasi lokal/cache jika seluruh kandidat URL tidak terjangkau
+        // Fallback ke autentikasi lokal/cache jika server tidak terjangkau
         return await _loginWithMockGoogle(
           mockEmail: email,
           googleId: googleId,
@@ -614,7 +534,7 @@ class AuthService {
     if (!shouldUseMock) {
       http.Response? response;
       try {
-        response = await requestWithFailover(
+        response = await request(
           (base) => http
               .post(
                 Uri.parse('$base/auth/register-sales'),
@@ -717,7 +637,7 @@ class AuthService {
   Future<List<UserModel>> getAllUsers() async {
     if (!await _usesLocalMembership()) {
       try {
-        final response = await requestWithFailover(
+        final response = await request(
           (base) => http
               .get(
                 Uri.parse('$base/users'),
@@ -787,7 +707,7 @@ class AuthService {
     if (!shouldUseMock) {
       http.Response? response;
       try {
-        response = await requestWithFailover(
+        response = await request(
           (base) => http
               .post(
                 Uri.parse('$base/users/link-google'),
@@ -877,7 +797,7 @@ class AuthService {
     if (!shouldUseMock) {
       http.Response? response;
       try {
-        response = await requestWithFailover(
+        response = await request(
           (base) => http
               .post(
                 Uri.parse('$base/users/unlink-google'),
@@ -966,7 +886,7 @@ class AuthService {
     if (!shouldUseMock) {
       try {
         final token = await _sessionService.getToken();
-        final response = await requestWithFailover(
+        final response = await request(
           (base) => http
               .post(
                 Uri.parse('$base/users/change-password'),
@@ -1060,7 +980,7 @@ class AuthService {
     if (!shouldUseMock) {
       try {
         final token = await _sessionService.getToken();
-        final response = await requestWithFailover(
+        final response = await request(
           (base) => http
               .put(
                 Uri.parse('$base/users/$targetUserId/member'),
@@ -1170,7 +1090,7 @@ class AuthService {
       if (token == null || token.isEmpty) {
         throw Exception('Sesi Admin atau Owner tidak tersedia. Masuk kembali untuk menghapus anggota Sales.');
       }
-      final response = await requestWithFailover(
+      final response = await request(
         (base) => http.delete(
           Uri.parse('$base/users/$targetUserId/member'),
           headers: {
@@ -1241,7 +1161,7 @@ class AuthService {
     if (!shouldUseMock) {
       try {
         final token = await _sessionService.getToken();
-        final response = await requestWithFailover(
+        final response = await request(
           (base) => http
               .patch(
                 Uri.parse('$base/users/$targetUserId/membership-status'),
@@ -1312,7 +1232,7 @@ class AuthService {
   Future<List<MembershipStatusLog>> getMembershipStatusHistory(int userId) async {
     if (!shouldUseMock) {
       try {
-        final response = await requestWithFailover(
+        final response = await request(
           (base) => http
               .get(
                 Uri.parse('$base/users/$userId/status-history'),
@@ -1392,7 +1312,7 @@ class AuthService {
 
     if (!shouldUseMock) {
       try {
-        final response = await requestWithFailover(
+        final response = await request(
           (base) => http
               .post(
                 Uri.parse('$base/users/update-profile'),

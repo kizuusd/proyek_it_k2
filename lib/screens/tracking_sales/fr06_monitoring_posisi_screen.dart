@@ -62,7 +62,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
     _streetStyle = styleReader.read().then<vt.Style?>(
       (style) => style,
       onError: (Object error) {
-        debugPrint('Gagal memuat style peta OpenStreetMap: $error');
+        positionDebug.failure('Memuat style peta OpenStreetMap', error);
         return null;
       },
     );
@@ -97,6 +97,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
     setState(() => _loading = true);
     try {
       final positions = await widget.positionService.loadPositions();
+      positionDebug.event('Daftar posisi dimuat (${positions.length} sales)');
       if (!mounted) return;
       final firstMarkers =
           _hasLoaded &&
@@ -117,6 +118,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
         });
       }
     } on SalesPositionException catch (error) {
+      positionDebug.failure('Memuat daftar posisi', error);
       if (mounted) {
         _sharingTimer?.cancel();
         setState(() {
@@ -127,7 +129,8 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
           _sharing = false;
         });
       }
-    } catch (_) {
+    } catch (error) {
+      positionDebug.failure('Memuat daftar posisi', error);
       if (mounted) {
         setState(
           () => _loadError =
@@ -141,6 +144,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
 
   void _toggleSharing() {
     if (_sharing) {
+      positionDebug.event('Berbagi posisi dihentikan');
       _sharingTimer?.cancel();
       setState(() {
         _sharing = false;
@@ -149,6 +153,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
       return;
     }
 
+    positionDebug.event('Berbagi posisi diaktifkan');
     setState(() {
       _sharing = true;
       _sharingError = null;
@@ -169,17 +174,20 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
     setState(() => _sending = true);
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
+        positionDebug.event('Layanan lokasi perangkat nonaktif');
         throw const SalesPositionException(
           'Aktifkan layanan lokasi perangkat untuk berbagi posisi.',
         );
       }
 
       var permission = await Geolocator.checkPermission();
+      positionDebug.event('Izin lokasi: ${permission.name}');
       if (requestPermission &&
           permission == LocationPermission.denied &&
           mounted &&
           _sharing) {
         permission = await Geolocator.requestPermission();
+        positionDebug.event('Hasil permintaan izin lokasi: ${permission.name}');
       }
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
@@ -189,11 +197,16 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
       }
 
       if (!mounted || !_sharing || !_foreground) return;
+      final gpsTimer = Stopwatch()..start();
+      positionDebug.event('Mengambil posisi GPS (batas 15 detik)');
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
           timeLimit: Duration(seconds: 15),
         ),
+      );
+      positionDebug.event(
+        'Posisi GPS diperoleh (${gpsTimer.elapsedMilliseconds} ms)',
       );
 
       if (!mounted ||
@@ -207,6 +220,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
         longitude: position.longitude,
         accuracy: position.accuracy,
       );
+      positionDebug.event('Posisi berhasil disimpan');
       if (!mounted || !_sharing) return;
       setState(() {
         _sharingError = null;
@@ -214,13 +228,15 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
       });
       unawaited(_loadPositions());
     } on SalesPositionException catch (error) {
+      positionDebug.failure('Berbagi posisi', error);
       if (!mounted || !_sharing) return;
       _sharingTimer?.cancel();
       setState(() {
         _sharing = false;
         _sharingError = error.message;
       });
-    } catch (_) {
+    } catch (error) {
+      positionDebug.failure('Berbagi posisi', error);
       if (mounted && _sharing) {
         setState(
           () => _sharingError =

@@ -4,7 +4,10 @@ import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_service.dart';
+import 'feature_debug_log.dart';
 import 'session_service.dart';
+
+const attendanceDebug = FeatureDebugLog('Absensi');
 
 class AttendanceEvidence {
   static const maxPhotoBytes = 900 * 1024;
@@ -280,12 +283,14 @@ class AttendanceService {
     try {
       await AuthService.resolveBaseUrl();
       final qp = salesId != null ? '?sales_id=$salesId' : '';
-      final response = await http
-          .get(
-            Uri.parse('${AuthService.activeBaseUrl}/attendances$qp'),
-            headers: {'Accept': 'application/json'},
-          )
-          .timeout(const Duration(seconds: 4));
+      final uri = Uri.parse('${AuthService.activeBaseUrl}/attendances$qp');
+      final response = await attendanceDebug.request(
+        'GET /attendances',
+        uri,
+        () => http
+            .get(uri, headers: {'Accept': 'application/json'})
+            .timeout(const Duration(seconds: 4)),
+      );
       if (response.statusCode == 200) {
         final body = jsonDecode(response.body);
         final list = (body['data'] as List<dynamic>? ?? [])
@@ -301,7 +306,10 @@ class AttendanceService {
         }
         return list;
       }
-    } catch (_) {}
+    } catch (error) {
+      attendanceDebug.failure('Memuat daftar absensi', error);
+    }
+    attendanceDebug.event('Daftar absensi memakai cache lokal');
     return cached;
   }
 
@@ -310,12 +318,14 @@ class AttendanceService {
     if (!_isTestEnv) {
       try {
         await AuthService.resolveBaseUrl();
-        final response = await http
-            .get(
-              Uri.parse('${AuthService.activeBaseUrl}/attendances/today/$salesId'),
-              headers: {'Accept': 'application/json'},
-            )
-            .timeout(const Duration(seconds: 4));
+        final uri = Uri.parse('${AuthService.activeBaseUrl}/attendances/today/$salesId');
+        final response = await attendanceDebug.request(
+          'GET /attendances/today',
+          uri,
+          () => http
+              .get(uri, headers: {'Accept': 'application/json'})
+              .timeout(const Duration(seconds: 4)),
+        );
         if (response.statusCode == 200) {
           final body = jsonDecode(response.body);
           if (body['data'] != null) {
@@ -323,7 +333,10 @@ class AttendanceService {
           }
           return null;
         }
-      } catch (_) {}
+      } catch (error) {
+        attendanceDebug.failure('Memuat absensi hari ini', error);
+      }
+      attendanceDebug.event('Absensi hari ini memakai cache lokal');
     }
 
     final list = await loadCached(salesId: salesId);
@@ -427,29 +440,38 @@ class AttendanceService {
       throw Exception('Sertakan foto dan lokasi untuk menyimpan absensi.');
     }
     final token = await SessionService().getToken();
-    if (token == null) throw Exception('Masuk kembali untuk melakukan absensi.');
+    if (token == null) {
+      attendanceDebug.event('$phase dilewati karena sesi belum tersedia');
+      throw Exception('Masuk kembali untuk melakukan absensi.');
+    }
     final payload = jsonEncode({
       'sales_id': salesId,
       ...evidence.toJson(),
       if (catatan != null && catatan.trim().isNotEmpty) 'catatan': catatan.trim(),
     });
-    final response = await AuthService.requestWithFailover(
-      (base) => http.post(
-        Uri.parse('$base/attendances/$phase'),
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: payload,
-      ).timeout(const Duration(seconds: 15)),
-    );
+    final response = await AuthService.request((base) {
+      final uri = Uri.parse('$base/attendances/$phase');
+      return attendanceDebug.request(
+        'POST /attendances/$phase',
+        uri,
+        () => http.post(
+          uri,
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          body: payload,
+        ).timeout(const Duration(seconds: 15)),
+      );
+    });
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200 && response.statusCode != 201) {
       throw Exception(body['message'] ?? 'Gagal menyimpan absensi.');
     }
     final record = AttendanceRecord.fromJson(Map<String, dynamic>.from(body['data']));
     if (phase == 'checkin' ? !record.hasCheckinEvidence : !record.hasCheckoutEvidence) {
+      attendanceDebug.event('Server belum mengonfirmasi bukti $phase');
       throw Exception('Server belum mengonfirmasi penyimpanan foto dan lokasi.');
     }
     try {
@@ -467,12 +489,17 @@ class AttendanceService {
     final token = await SessionService().getToken();
     if (token == null) throw Exception('Masuk kembali untuk melihat bukti absensi.');
     final phase = checkout ? 'checkout' : 'checkin';
-    final response = await AuthService.requestWithFailover(
-      (base) => http.get(
-        Uri.parse('$base/attendances/$id/evidence/$phase'),
-        headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
-      ).timeout(const Duration(seconds: 15)),
-    );
+    final response = await AuthService.request((base) {
+      final uri = Uri.parse('$base/attendances/$id/evidence/$phase');
+      return attendanceDebug.request(
+        'GET bukti $phase',
+        uri,
+        () => http.get(
+          uri,
+          headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
+        ).timeout(const Duration(seconds: 15)),
+      );
+    });
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
       throw Exception(body['message'] ?? 'Gagal memuat bukti absensi.');
