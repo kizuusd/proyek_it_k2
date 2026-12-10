@@ -547,6 +547,41 @@ void main() {
       expect(find.byType(DateRangePickerDialog), findsOneWidget);
     });
 
+    testWidgets('FR08 Owner can edit and save attendance hours', (tester) async {
+      final provider = AuthProvider();
+      await tester.runAsync(() => provider.login('owner@majubersama.com', 'password123'));
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: provider,
+          child: const MaterialApp(home: FR08AbsensiScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final methods = <String>[];
+      await http.runWithClient(() async {
+        await tester.tap(find.byTooltip('Pengaturan Jam Absensi'));
+        await tester.pumpAndSettle();
+        expect(find.text('08:30 WIB'), findsOneWidget);
+        expect(find.text('17:00 WIB'), findsOneWidget);
+        await tester.tap(find.text('Hapus batas check-out'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Simpan'));
+        await tester.pumpAndSettle();
+        expect(find.text('Jam absensi berhasil disimpan.'), findsOneWidget);
+      }, () => MockClient((request) async {
+        expect(request.url.path, '/api/attendances/hours');
+        expect(request.headers['authorization'], startsWith('Bearer '));
+        methods.add(request.method);
+        if (request.method == 'GET') {
+          return http.Response('{"checkin_deadline":"08:30","checkout_earliest":"17:00"}', 200);
+        }
+        expect(request.body, '{"checkin_deadline":"08:30","checkout_earliest":null}');
+        return http.Response(request.body, 200);
+      }));
+      expect(methods, ['GET', 'PUT']);
+    });
+
     testWidgets('Admin only sees dated attendance and income for today by default', (tester) async {
       final provider = AuthProvider()..useMock = true;
       await tester.runAsync(() async {

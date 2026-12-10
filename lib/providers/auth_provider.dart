@@ -20,11 +20,15 @@ class AuthProvider extends ChangeNotifier {
   UserModel? _currentUser;
   String? _token;
   String? _errorMessage;
+  DateTime? _sessionExpiresAt;
+  int _expiredSessions = 0;
 
   AuthStatus get status => _status;
   UserModel? get currentUser => _currentUser;
   String? get token => _token;
   String? get errorMessage => _errorMessage;
+  DateTime? get sessionExpiresAt => _sessionExpiresAt;
+  int get expiredSessions => _expiredSessions;
 
   bool get isAuthenticated =>
       _status == AuthStatus.authenticated && _currentUser != null;
@@ -46,33 +50,35 @@ class AuthProvider extends ChangeNotifier {
       if (hasValidSession) {
         _token = await _sessionService.getToken();
         _currentUser = await _sessionService.getUser();
+        _sessionExpiresAt = await _sessionService.getExpiration();
         _status = AuthStatus.authenticated;
-        await refreshCurrentUser();
       } else {
+        await _sessionService.clearSession();
         _status = AuthStatus.unauthenticated;
       }
     } catch (e) {
       _status = AuthStatus.unauthenticated;
     }
     notifyListeners();
+    if (isAuthenticated) await refreshCurrentUser();
   }
 
   // Sinkronkan data profil user yang sedang login dengan database terbaru
   Future<void> refreshCurrentUser() async {
-    if (_currentUser == null) return;
+    final current = _currentUser;
+    final token = _token;
+    if (current == null || token == null) return;
     try {
       final users = await _authService.getAllUsers();
-      final matched = users.where((u) {
-        if (_currentUser!.id != null && u.id == _currentUser!.id) return true;
-        return u.email.toLowerCase() == _currentUser!.email.toLowerCase();
-      }).toList();
+      final matched = users.where((u) => current.id != null
+          ? u.id == current.id
+          : u.email.toLowerCase() == current.email.toLowerCase()).toList();
+      final storedToken = await _sessionService.getToken();
+      if (storedToken != token || _token != token) return;
       if (matched.isNotEmpty) {
         _currentUser = matched.first;
-        final token = _token ?? await _sessionService.getToken() ?? 'active_token_${_currentUser!.id}';
-        await _sessionService.saveSession(
-          AuthResponseModel(token: token, user: _currentUser!),
-        );
-        notifyListeners();
+        await _sessionService.updateCachedUser(matched.first);
+        if (_token == token) notifyListeners();
       }
     } catch (_) {}
   }
@@ -88,6 +94,7 @@ class AuthProvider extends ChangeNotifier {
           await _authService.loginWithEmail(email, password);
       _currentUser = authResponse.user;
       _token = authResponse.token;
+      _sessionExpiresAt = await _sessionService.getExpiration();
       _status = AuthStatus.authenticated;
       notifyListeners();
       return true;
@@ -109,6 +116,7 @@ class AuthProvider extends ChangeNotifier {
       final authResponse = await _authService.loginWithGoogle(testEmail: testEmail);
       _currentUser = authResponse.user;
       _token = authResponse.token;
+      _sessionExpiresAt = await _sessionService.getExpiration();
       _status = AuthStatus.authenticated;
       notifyListeners();
       return true;
@@ -453,6 +461,8 @@ class AuthProvider extends ChangeNotifier {
           user: user,
         );
         await _sessionService.saveSession(authResponse);
+        _token = authResponse.token;
+        _sessionExpiresAt = await _sessionService.getExpiration();
         _status = AuthStatus.authenticated;
         notifyListeners();
         return true;
@@ -469,6 +479,7 @@ class AuthProvider extends ChangeNotifier {
 
   // Logout & Cabut Sesi
   Future<void> logout() async {
+    _sessionExpiresAt = null;
     _status = AuthStatus.loading;
     notifyListeners();
 
@@ -478,6 +489,19 @@ class AuthProvider extends ChangeNotifier {
     _errorMessage = null;
     _status = AuthStatus.unauthenticated;
     notifyListeners();
+  }
+
+  Future<void> expireSession(DateTime expectedExpiry) async {
+    if (_sessionExpiresAt != expectedExpiry) return;
+    _sessionExpiresAt = null;
+    _currentUser = null;
+    _token = null;
+    _errorMessage = null;
+    _status = AuthStatus.unauthenticated;
+    _expiredSessions++;
+    final clearing = _sessionService.clearSession();
+    notifyListeners();
+    await clearing;
   }
 
   void clearError() {

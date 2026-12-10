@@ -730,12 +730,7 @@ class AuthService {
         if (response.statusCode == 200) {
           final data = jsonDecode(response.body);
           final updatedUser = UserModel.fromJson(data['user']);
-          await _sessionService.saveSession(
-            AuthResponseModel(
-              token: await _sessionService.getToken() ?? 'active_token_${updatedUser.id}',
-              user: updatedUser,
-            ),
-          );
+          await _sessionService.updateCachedUser(updatedUser);
           return updatedUser;
         } else {
           final errBody = jsonDecode(response.body);
@@ -779,10 +774,7 @@ class AuthService {
 
     final currentCached = await _sessionService.getUser();
     if (currentCached != null) {
-      final token = await _sessionService.getToken() ?? 'active_token_${updatedUser.id}';
-      await _sessionService.saveSession(
-        AuthResponseModel(token: token, user: updatedUser),
-      );
+      await _sessionService.updateCachedUser(updatedUser);
     }
 
     return updatedUser;
@@ -817,12 +809,7 @@ class AuthService {
         if (response.statusCode == 200) {
           final data = jsonDecode(response.body);
           final updatedUser = UserModel.fromJson(data['user']);
-          await _sessionService.saveSession(
-            AuthResponseModel(
-              token: await _sessionService.getToken() ?? 'active_token_${updatedUser.id}',
-              user: updatedUser,
-            ),
-          );
+          await _sessionService.updateCachedUser(updatedUser);
           return updatedUser;
         } else {
           final errBody = jsonDecode(response.body);
@@ -857,10 +844,7 @@ class AuthService {
 
     final currentCached = await _sessionService.getUser();
     if (currentCached != null) {
-      final token = await _sessionService.getToken() ?? 'active_token_${updatedUser.id}';
-      await _sessionService.saveSession(
-        AuthResponseModel(token: token, user: updatedUser),
-      );
+      await _sessionService.updateCachedUser(updatedUser);
     }
 
     return updatedUser;
@@ -1282,10 +1266,7 @@ class AuthService {
     if (currentCached != null &&
         (currentCached.id == updated.id ||
             currentCached.email.toLowerCase() == updated.email.toLowerCase())) {
-      final token = await _sessionService.getToken() ?? 'active_token_${updated.id}';
-      await _sessionService.saveSession(
-        AuthResponseModel(token: token, user: updated),
-      );
+      await _sessionService.updateCachedUser(updated);
     }
   }
 
@@ -1332,10 +1313,7 @@ class AuthService {
           final updatedUser = UserModel.fromJson(data['user']);
           final currentCached = await _sessionService.getUser();
           if (currentCached != null && currentCached.email.toLowerCase() == cleanEmail) {
-            final token = await _sessionService.getToken() ?? 'active_token_${updatedUser.id}';
-            await _sessionService.saveSession(
-              AuthResponseModel(token: token, user: updatedUser),
-            );
+            await _sessionService.updateCachedUser(updatedUser);
           }
           return updatedUser;
         }
@@ -1378,10 +1356,7 @@ class AuthService {
 
     final currentCached = await _sessionService.getUser();
     if (currentCached != null && currentCached.email.toLowerCase() == cleanEmail) {
-      final token = await _sessionService.getToken() ?? 'active_token_${updatedUser.id}';
-      await _sessionService.saveSession(
-        AuthResponseModel(token: token, user: updatedUser),
-      );
+      await _sessionService.updateCachedUser(updatedUser);
     }
 
     return updatedUser;

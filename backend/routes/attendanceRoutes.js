@@ -38,11 +38,76 @@ async function ensureAttendanceSchema() {
         KEY idx_att_corr_att_id (attendance_id)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS attendance_hours (
+        id TINYINT UNSIGNED PRIMARY KEY,
+        checkin_deadline TIME NOT NULL,
+        checkout_earliest TIME DEFAULT NULL
+      ) ENGINE=InnoDB
+    `);
+    await pool.query(
+      "INSERT IGNORE INTO attendance_hours (id, checkin_deadline) VALUES (1, '08:30:00')"
+    );
     attendanceSchemaInitialized = true;
   } catch (err) {
     throw new Error(`Skema absensi gagal disiapkan: ${err.message}`, { cause: err });
   }
 }
+
+async function readAttendanceHours(db = pool) {
+  const [[hours]] = await db.query(`
+    SELECT TIME_FORMAT(checkin_deadline, '%H:%i') AS checkin_deadline,
+           TIME_FORMAT(checkout_earliest, '%H:%i') AS checkout_earliest,
+           DATE_FORMAT(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR), '%H:%i') AS current_wib
+    FROM attendance_hours WHERE id = 1
+  `);
+  return hours;
+}
+
+function attendanceHoursResponse(hours) {
+  return { checkin_deadline: hours.checkin_deadline, checkout_earliest: hours.checkout_earliest };
+}
+
+router.get('/hours', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const actor = await resolveAuthenticatedUser(req);
+    if (!actor?.is_active || (actor.role !== 'sales' && !isManagerRole(actor))) {
+      return res.status(403).json({ message: 'Sesi tidak diizinkan melihat jam absensi.' });
+    }
+    await ensureAttendanceSchema();
+    return res.json(attendanceHoursResponse(await readAttendanceHours()));
+  } catch (error) {
+    console.error('[GET attendance hours]', error);
+    return res.status(500).json({ message: 'Gagal memuat jam absensi.' });
+  }
+});
+
+router.put('/hours', async (req, res) => {
+  try {
+    const actor = await resolveAuthenticatedUser(req);
+    if (!actor?.is_active || !isManagerRole(actor)) {
+      return res.status(403).json({ message: 'Hanya Admin dan Owner yang dapat mengatur jam absensi.' });
+    }
+    const { checkin_deadline: checkin, checkout_earliest: checkout } = req.body ?? {};
+    const validTime = (time) => typeof time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
+    if (!validTime(checkin) || (checkout !== null && !validTime(checkout))) {
+      return res.status(400).json({ message: 'Gunakan format jam 24 jam yang valid.' });
+    }
+    if (checkout !== null && checkout <= checkin) {
+      return res.status(400).json({ message: 'Jam check-out harus setelah batas check-in.' });
+    }
+    await ensureAttendanceSchema();
+    await pool.query(
+      'UPDATE attendance_hours SET checkin_deadline = ?, checkout_earliest = ? WHERE id = 1',
+      [`${checkin}:00`, checkout === null ? null : `${checkout}:00`]
+    );
+    return res.json({ checkin_deadline: checkin, checkout_earliest: checkout });
+  } catch (error) {
+    console.error('[PUT attendance hours]', error);
+    return res.status(500).json({ message: 'Gagal menyimpan jam absensi.' });
+  }
+});
 
 function formatTimeHHMM(val) {
   if (!val) return null;
@@ -301,13 +366,8 @@ router.post('/checkin', authenticateAttendance, async (req, res) => {
       });
     }
 
-    // Tentukan status hadir vs terlambat berdasarkan waktu server (batas masuk 08:30)
-    const [timeInfo] = await conn.query(
-      'SELECT HOUR(NOW()) AS hr, MINUTE(NOW()) AS mn'
-    );
-    const hr = Number(timeInfo[0].hr);
-    const mn = Number(timeInfo[0].mn);
-    const statusMasuk = hr > 8 || (hr === 8 && mn > 30) ? 'terlambat' : 'hadir';
+    const hours = await readAttendanceHours(conn);
+    const statusMasuk = hours.current_wib > hours.checkin_deadline ? 'terlambat' : 'hadir';
 
     const [insertResult] = await conn.query(
       `INSERT INTO attendances (sales_id, tanggal, checkin_at, status, catatan_admin,
@@ -392,6 +452,13 @@ router.post('/checkout', authenticateAttendance, async (req, res) => {
       return res.status(409).json({
         message: 'Anda sudah melakukan check-out hari ini.',
         data: formatAttendanceRow({ ...record, sales_name: salesUser.name }),
+      });
+    }
+
+    const hours = await readAttendanceHours();
+    if (hours.checkout_earliest !== null && hours.current_wib < hours.checkout_earliest) {
+      return res.status(400).json({
+        message: `Check-out tersedia mulai pukul ${hours.checkout_earliest} WIB.`,
       });
     }
 

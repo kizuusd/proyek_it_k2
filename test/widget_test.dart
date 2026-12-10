@@ -102,6 +102,40 @@ void main() {
     expect(find.text('Ringkasan Kinerja Hari Ini'), findsNothing);
   });
 
+  testWidgets('Saved login starts on dashboard and expiry closes protected pages',
+      (tester) async {
+    final restored = AuthProvider();
+    final expiresAt = DateTime.now().add(const Duration(minutes: 5));
+    await tester.runAsync(() async {
+      final original = AuthProvider();
+      await original.login('owner@majubersama.com', 'password123');
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('auth_token_expires_at', expiresAt.toIso8601String());
+      await restored.checkAuthSession();
+      expect(prefs.getString('auth_token_expires_at'), expiresAt.toIso8601String());
+      original.dispose();
+    });
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(value: restored, child: const MyApp()),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeDashboardScreen), findsOneWidget);
+    await tester.tap(find.byTooltip('Profil Saya'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FR11ProfilScreen), findsOneWidget);
+
+    await tester.pump(const Duration(minutes: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Masuk ke Sistem'), findsOneWidget);
+    expect(find.byType(FR11ProfilScreen), findsNothing);
+    expect(restored.isAuthenticated, isFalse);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('auth_bearer_token'), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    restored.dispose();
+  });
+
   testWidgets('Owner dashboard charts approved revenue and changes period',
       (WidgetTester tester) async {
     final authProvider = AuthProvider();

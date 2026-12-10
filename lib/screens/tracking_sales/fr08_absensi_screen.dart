@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import '../../constants.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/attendance_service.dart';
+import '../../widgets/attendance_hours_dialog.dart';
 import '../../widgets/location_map.dart';
 import '../../widgets/attendance_location_detail.dart';
 import '../../widgets/report_date_filter.dart';
@@ -25,6 +26,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
   List<AttendanceRecord> _records = [];
   Map<int, String> _salesOptions = {};
   AttendanceRecord? _todayRecord;
+  Future<AttendanceHours?>? _attendanceHours;
   bool _isLoading = true;
   bool _isSubmitting = false;
   bool _isPickingPhoto = false;
@@ -52,6 +54,10 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
     final authProvider = context.read<AuthProvider>();
     final user = authProvider.currentUser;
     final isManager = user?.isManager ?? false;
+    if (user?.isSales == true) {
+      _attendanceHours = AttendanceService.fetchHours()
+          .then<AttendanceHours?>((hours) => hours, onError: (Object _) => null);
+    }
 
     final fetched = await AttendanceService.fetchAttendances(
       salesId: isManager ? null : user?.id,
@@ -562,6 +568,22 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
         elevation: 0,
         iconTheme: const IconThemeData(color: kTextColor),
         actions: [
+          if (isManager)
+            IconButton(
+              icon: const Icon(Icons.schedule_outlined, color: kPrimaryColor),
+              tooltip: 'Pengaturan Jam Absensi',
+              onPressed: () async {
+                final saved = await showDialog<bool>(
+                  context: context,
+                  builder: (_) => const AttendanceHoursDialog(),
+                );
+                if (saved == true && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Jam absensi berhasil disimpan.')),
+                  );
+                }
+              },
+            ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: kPrimaryColor),
             tooltip: 'Segarkan',
@@ -577,6 +599,20 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   if (!isManager) ...[
+                    FutureBuilder<AttendanceHours?>(
+                      future: _attendanceHours,
+                      builder: (context, snapshot) {
+                        final hours = snapshot.data;
+                        if (hours == null) return const SizedBox.shrink();
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Text(
+                            'Batas check-in ${hours.checkinDeadline} WIB'
+                            '${hours.checkoutEarliest == null ? '' : '\nCheck-out mulai ${hours.checkoutEarliest} WIB'}',
+                          ),
+                        );
+                      },
+                    ),
                     _buildSalesCheckInOutCard(),
                     const SizedBox(height: 16),
                   ] else ...[

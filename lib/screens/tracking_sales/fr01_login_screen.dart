@@ -140,10 +140,8 @@ class _FR01LoginScreenState extends State<FR01LoginScreen> {
                         CircleAvatar(
                           radius: isCompact ? 24 : 30,
                           backgroundColor: Colors.white,
-                          child: Icon(
-                            Icons.share_location,
-                            size: isCompact ? 28 : 36,
-                            color: kPrimaryColor,
+                          backgroundImage: const AssetImage(
+                            'assets/images/cv_maju_bersama_logo.png',
                           ),
                         ),
                         SizedBox(width: isCompact ? 12 : 16),

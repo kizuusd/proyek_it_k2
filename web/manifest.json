@@ -1,11 +1,11 @@
 {
-    "name": "shop_app",
-    "short_name": "shop_app",
+    "name": "CV Maju Bersama",
+    "short_name": "CV Maju Bersama",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Aplikasi penjualan dan distribusi CV Maju Bersama.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

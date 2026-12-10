@@ -9,6 +9,18 @@ import 'session_service.dart';
 
 const attendanceDebug = FeatureDebugLog('Absensi');
 
+class AttendanceHours {
+  const AttendanceHours({required this.checkinDeadline, this.checkoutEarliest});
+
+  final String checkinDeadline;
+  final String? checkoutEarliest;
+
+  factory AttendanceHours.fromJson(Map<String, dynamic> json) => AttendanceHours(
+    checkinDeadline: json['checkin_deadline'] as String,
+    checkoutEarliest: json['checkout_earliest'] as String?,
+  );
+}
+
 class AttendanceEvidence {
   static const maxPhotoBytes = 900 * 1024;
 
@@ -182,6 +194,34 @@ class AttendanceCorrectionItem {
 }
 
 class AttendanceService {
+  static Future<AttendanceHours> fetchHours() => _requestHours();
+
+  static Future<AttendanceHours> saveHours(AttendanceHours hours) =>
+      _requestHours(hours);
+
+  static Future<AttendanceHours> _requestHours([AttendanceHours? hours]) async {
+    final token = await SessionService().getToken();
+    if (token == null) throw Exception('Masuk kembali untuk mengakses jam absensi.');
+    final response = await AuthService.request((base) {
+      final uri = Uri.parse('$base/attendances/hours');
+      final headers = {'Authorization': 'Bearer $token', 'Accept': 'application/json'};
+      return (hours == null
+          ? http.get(uri, headers: headers)
+          : http.put(uri,
+              headers: {...headers, 'Content-Type': 'application/json'},
+              body: jsonEncode({
+                'checkin_deadline': hours.checkinDeadline,
+                'checkout_earliest': hours.checkoutEarliest,
+              }),
+            )).timeout(const Duration(seconds: 10));
+    });
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode != 200) {
+      throw Exception(body['message'] ?? 'Gagal mengakses jam absensi.');
+    }
+    return AttendanceHours.fromJson(body);
+  }
+
   static const String _cacheKey = 'attendance_records_cache_v1';
   static const String _corrCacheKey = 'attendance_corrections_cache_v1';
   static List<AttendanceRecord>? _inMemory;
