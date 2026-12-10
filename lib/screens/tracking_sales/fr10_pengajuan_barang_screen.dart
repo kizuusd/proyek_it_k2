@@ -7,6 +7,7 @@ import '../../models/user_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/auth_service.dart';
 import '../../services/inventory_service.dart';
+import '../../widgets/report_date_filter.dart';
 import '../../widgets/user_avatar.dart';
 import 'fr11_profil_screen.dart';
 import 'home_dashboard_screen.dart';
@@ -26,6 +27,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
   bool _isSubmitting = false;
 
   String _selectedStatusFilter = 'Semua';
+  DateTimeRange? _requestPeriod;
 
   final _formKey = GlobalKey<FormState>();
   final _dialogFormKey = GlobalKey<FormState>();
@@ -1062,7 +1064,11 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
     final user = authProvider.currentUser;
     final isManager = (user?.isSuperAdmin == true || user?.isAdmin == true);
 
-    final filteredRequests = _requests.where((r) {
+    final isAdmin = user?.isAdmin == true;
+    final requests = isAdmin
+        ? _requests.where((r) => ReportDateFilter.includes(r.tanggalPengajuan, _requestPeriod)).toList()
+        : _requests;
+    final filteredRequests = requests.where((r) {
       if (_selectedStatusFilter == 'Menunggu') {
         return r.status == StatusPengajuanStok.menunggu;
       }
@@ -1130,7 +1136,12 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
               _buildSalesProfileBanner(user, isManager),
               const SizedBox(height: 14),
               if (isManager) ...[
-                _buildManagerStatsCards(user),
+                if (isAdmin)
+                  ReportDateFilter(
+                    range: _requestPeriod,
+                    onChanged: (range) => setState(() => _requestPeriod = range),
+                  ),
+                _buildManagerStatsCards(requests),
                 const SizedBox(height: 14),
               ],
               _buildPengajuanTableCard(filteredRequests, isManager),
@@ -1141,15 +1152,15 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
     );
   }
 
-  Widget _buildManagerStatsCards(UserModel? user) {
-    final total = _requests.length;
+  Widget _buildManagerStatsCards(List<StockRequestItem> requests) {
+    final total = requests.length;
     final pending =
-        _requests.where((r) => r.status == StatusPengajuanStok.menunggu).length;
-    final approved = _requests
+        requests.where((r) => r.status == StatusPengajuanStok.menunggu).length;
+    final approved = requests
         .where((r) => r.status == StatusPengajuanStok.disetujui)
         .length;
     final rejected =
-        _requests.where((r) => r.status == StatusPengajuanStok.ditolak).length;
+        requests.where((r) => r.status == StatusPengajuanStok.ditolak).length;
 
     return LayoutBuilder(
       builder: (context, constraints) {

@@ -1,4 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:image_picker/image_picker.dart';
+import '../../services/attendance_service.dart';
+import '../../widgets/location_map.dart';
 import 'package:provider/provider.dart';
 import '../../constants.dart';
 import '../../models/user_model.dart';
@@ -51,10 +58,10 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
     }
   }
 
-  List<RouteScheduleItem> get _filteredRoutes {
+  List<RouteScheduleItem> _filteredRoutes(String? date) {
     return _routes.where((r) {
       if (_salesFilterId != null && r.salesId != _salesFilterId) return false;
-      if (_dateFilter != null && _dateFilter!.isNotEmpty && r.tanggal != _dateFilter) return false;
+      if (date != null && r.tanggal != date) return false;
       if (_statusFilter != 'Semua' &&
           r.statusLabel.toLowerCase() != _statusFilter.toLowerCase()) {
         return false;
@@ -435,13 +442,74 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
     );
   }
 
+  Future<AttendanceEvidence?> _captureVisit() async {
+    final image = await ImagePicker().pickImage(source: ImageSource.camera,
+        maxWidth: 1280, maxHeight: 1280, imageQuality: 75);
+    if (image == null) return null;
+    if (await image.length() > AttendanceEvidence.maxPhotoBytes) {
+      throw Exception('Foto melebihi 900 KB. Ambil ulang foto kunjungan.');
+    }
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      throw Exception('Aktifkan GPS lalu ambil ulang foto dan lokasi.');
+    }
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+    if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+      throw Exception('Izinkan akses lokasi untuk merekam bukti kunjungan.');
+    }
+    try {
+      final position = await Geolocator.getCurrentPosition(locationSettings:
+          const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)));
+      return AttendanceEvidence(photo: await image.readAsBytes(),
+          latitude: position.latitude, longitude: position.longitude);
+    } on TimeoutException {
+      throw Exception('Lokasi belum ditemukan. Coba lagi di area dengan sinyal GPS.');
+    }
+  }
+
+  Widget _visitPreview(AttendanceEvidence evidence) {
+    final point = LatLng(evidence.latitude, evidence.longitude);
+    return SizedBox(width: 320, child: Column(children: [
+      SizedBox(height: 155, child: FlutterMap(
+        key: ValueKey(point),
+        options: MapOptions(initialCenter: point, initialZoom: 16),
+        children: [
+          const StreetMapLayer(),
+          MarkerLayer(markers: [Marker(point: point,
+            child: const Icon(Icons.location_on, color: kPrimaryColor))]),
+          const OpenStreetMapAttribution(),
+        ],
+      )),
+      GoogleMapsButton(point: point),
+      Image.memory(evidence.photo, width: 144, height: 108, fit: BoxFit.contain,
+        errorBuilder: (_, error, stack) => const Text('Foto tidak dapat ditampilkan.')),
+    ]));
+  }
+
+  void _showVisitEvidence(RouteScheduleItem item) {
+    final evidence = RouteService.fetchVisitEvidence(item.id);
+    showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(item.namaTujuan),
+      scrollable: true,
+      content: FutureBuilder<AttendanceEvidence>(future: evidence, builder: (_, snapshot) {
+        if (snapshot.hasError) return Text(snapshot.error.toString().replaceFirst('Exception: ', ''));
+        if (!snapshot.hasData) return const LinearProgressIndicator();
+        return _visitPreview(snapshot.data!);
+      }),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup'))],
+    ));
+  }
+
   void _showUpdateVisitStatusDialog(RouteScheduleItem item) {
     final user = context.read<AuthProvider>().currentUser;
-    if (user == null) return;
+    if (user == null || !user.isSales || user.id != item.salesId) return;
 
     StatusKunjungan selectedStatus = item.status;
     final hasilCtrl = TextEditingController(text: item.catatanHasil);
     bool saving = false;
+    bool capturing = false;
+    String? captureError;
+    AttendanceEvidence? evidence;
 
     showDialog(
       context: context,
@@ -453,6 +521,7 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
             'Update Kunjungan: ${item.namaTujuan}',
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kTextColor),
           ),
+          scrollable: true,
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -482,13 +551,35 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                 ),
               ),
+              const SizedBox(height: 12),
+              if (evidence != null) _visitPreview(evidence!),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.add_a_photo_outlined),
+                label: Text(capturing ? 'Mengambil bukti...' : 'Ambil foto dan lokasi'),
+                onPressed: saving || capturing ? null : () async {
+                  setDialogState(() { capturing = true; captureError = null; });
+                  try {
+                    final captured = await _captureVisit();
+                    if (dialogCtx.mounted && captured != null) {
+                      setDialogState(() => evidence = captured);
+                    }
+                  } catch (error) {
+                    if (dialogCtx.mounted) {
+                      setDialogState(() => captureError = error.toString().replaceFirst('Exception: ', ''));
+                    }
+                  } finally {
+                    if (dialogCtx.mounted) setDialogState(() => capturing = false);
+                  }
+                },
+              ),
+              if (captureError != null) Text(captureError!),
             ],
           ),
           actions: [
             TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: const Text('Tutup')),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF047857)),
-              onPressed: saving
+              onPressed: saving || capturing
                   ? null
                   : () async {
                       setDialogState(() => saving = true);
@@ -499,10 +590,11 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                           actorId: user.id ?? item.salesId,
                           actorEmail: user.email,
                           status: selectedStatus,
+                          evidence: evidence,
                           catatanHasil: hasilCtrl.text.trim(),
                         );
                         if (!mounted) return;
-                        nav.pop();
+                        if (ctx.mounted) nav.pop();
                         await _loadData();
                         if (!mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -513,6 +605,7 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                           ),
                         );
                       } catch (e) {
+                        if (!dialogCtx.mounted) return;
                         setDialogState(() => saving = false);
                         if (!mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -548,7 +641,9 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().currentUser;
     final isManager = user?.isManager ?? false;
-    final filtered = _filteredRoutes;
+    final isAdmin = user?.isAdmin ?? false;
+    final date = _dateFilter ?? (isAdmin ? RouteService.todayYmd() : null);
+    final filtered = _filteredRoutes(date);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F6F9),
@@ -606,15 +701,18 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                           ),
                           icon: const Icon(Icons.calendar_today_outlined, size: 16),
-                          label: Text(_dateFilter ?? 'Semua Tanggal', style: const TextStyle(fontSize: 12)),
+                          label: Text(
+                            _dateFilter ?? (isAdmin ? 'Hari Ini' : 'Semua Tanggal'),
+                            style: const TextStyle(fontSize: 12),
+                          ),
                           onPressed: () async {
                             final picked = await showDatePicker(
                               context: context,
-                              initialDate: DateTime.tryParse(_dateFilter ?? '') ?? DateTime.now(),
+                              initialDate: DateTime.tryParse(date ?? '') ?? DateTime.now(),
                               firstDate: DateTime(2024),
                               lastDate: DateTime(2030),
                             );
-                            if (picked != null) {
+                            if (picked != null && mounted) {
                               setState(() {
                                 _dateFilter =
                                     '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
@@ -624,6 +722,7 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                         ),
                         if (_dateFilter != null)
                           IconButton(
+                            tooltip: isAdmin ? 'Kembali ke hari ini' : 'Reset tanggal',
                             icon: const Icon(Icons.close, size: 18),
                             onPressed: () => setState(() => _dateFilter = null),
                           ),
@@ -769,6 +868,9 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                 ),
               ),
             ],
+            if (item.hasVisitEvidence)
+              TextButton.icon(onPressed: () => _showVisitEvidence(item),
+                icon: const Icon(Icons.location_on_outlined), label: const Text('Lihat bukti kunjungan')),
             if (item.alasanPerubahan.isNotEmpty) ...[
               const SizedBox(height: 6),
               Text(

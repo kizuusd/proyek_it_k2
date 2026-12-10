@@ -57,9 +57,15 @@ router.get('/positions', requireLocationSession, async (req, res) => {
   }
 
   try {
+    await ensureAttendanceSchema();
     const [rows] = await pool.query(`
-      SELECT u.id, u.name, u.kode_sales,
-             loc.latitude AS gps_lat, loc.longitude AS gps_lng,
+      SELECT a.id AS attendance_id, DATE_FORMAT(a.tanggal, '%Y-%m-%d') AS tanggal,
+             TIME_FORMAT(a.checkin_at, '%H:%i') AS checkin_time,
+             TIME_FORMAT(a.checkout_at, '%H:%i') AS checkout_time,
+             a.checkin_photo IS NOT NULL AS has_checkin_evidence,
+             a.checkout_photo IS NOT NULL AS has_checkout_evidence,
+             u.id, u.name, u.kode_sales,
+             loc.latitude AS gps_lat, loc.longitude AS gps_lng, loc.accuracy AS gps_accuracy,
              UNIX_TIMESTAMP(loc.recorded_at) AS gps_time,
              cin.checkin_lat AS in_lat, cin.checkin_lng AS in_lng,
              UNIX_TIMESTAMP(cin.checkin_at) AS in_time,
@@ -80,13 +86,18 @@ router.get('/positions', requireLocationSession, async (req, res) => {
           AND checkout_at IS NOT NULL AND checkout_lat IS NOT NULL AND checkout_lng IS NOT NULL
         ORDER BY checkout_at DESC, id DESC LIMIT 1
       )
+      LEFT JOIN attendances a ON a.id = CASE
+        WHEN loc.recorded_at >= GREATEST(COALESCE(cin.checkin_at, '1000-01-01'), COALESCE(cout.checkout_at, '1000-01-01'))
+          THEN (SELECT id FROM attendances WHERE sales_id = u.id AND tanggal = DATE(loc.recorded_at) ORDER BY id DESC LIMIT 1)
+        WHEN cout.checkout_at >= COALESCE(cin.checkin_at, '1000-01-01') THEN cout.id
+        ELSE cin.id END
       WHERE u.role = 'sales' AND u.deleted_at IS NULL ${isManager ? '' : 'AND u.id = ?'}
       ORDER BY u.name, u.id
     `, isManager ? [] : [actor.id]);
 
     return res.json({ data: rows.map((row) => {
       const candidates = [
-        { source: 'gps', latitude: row.gps_lat, longitude: row.gps_lng, time: row.gps_time },
+        { source: 'gps', latitude: row.gps_lat, longitude: row.gps_lng, accuracy: row.gps_accuracy, time: row.gps_time },
         { source: 'check_out', latitude: row.out_lat, longitude: row.out_lng, time: row.out_time },
         { source: 'check_in', latitude: row.in_lat, longitude: row.in_lng, time: row.in_time },
       ].filter((position) => position.time != null);
@@ -98,8 +109,19 @@ router.get('/positions', requireLocationSession, async (req, res) => {
         kode_sales: row.kode_sales,
         latitude: latest ? Number(latest.latitude) : null,
         longitude: latest ? Number(latest.longitude) : null,
+        accuracy: latest?.accuracy != null ? Number(latest.accuracy) : null,
         recorded_at: latest ? new Date(Number(latest.time) * 1000).toISOString() : null,
         source: latest?.source ?? null,
+        attendance: row.attendance_id == null ? null : {
+          id: Number(row.attendance_id),
+          sales_id: Number(row.id),
+          sales_name: row.name,
+          tanggal: row.tanggal,
+          checkin_time: row.checkin_time,
+          checkout_time: row.checkout_time,
+          has_checkin_evidence: Boolean(row.has_checkin_evidence),
+          has_checkout_evidence: Boolean(row.has_checkout_evidence),
+        },
       };
     }) });
   } catch (error) {

@@ -637,4 +637,5 @@ router.get('/:id/corrections', async (req, res) => {
 module.exports = {
   router,
   ensureAttendanceSchema,
+  readEvidence,
 };

@@ -1,7 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const { pool } = require('../config/db');
-const { resolveActor, isManagerRole } = require('./userRoutes');
+const { resolveActor, resolveAuthenticatedUser, isManagerRole } = require('./userRoutes');
+
+const { readEvidence } = require('./attendanceRoutes');
 
 let routeSchemaInitialized = false;
 
@@ -37,6 +39,13 @@ async function ensureRouteSchema() {
       await pool.query('ALTER TABLE sales_routes ADD COLUMN updated_by BIGINT(20) DEFAULT NULL AFTER created_by');
     }
 
+    const evidenceColumns = {
+      visit_photo: 'MEDIUMBLOB', visit_lat: 'DECIMAL(10,7)', visit_lng: 'DECIMAL(10,7)',
+    };
+    const additions = Object.entries(evidenceColumns)
+      .filter(([name]) => !colNames.includes(name))
+      .map(([name, type]) => `ADD COLUMN ${name} ${type} DEFAULT NULL`);
+    if (additions.length) await pool.query('ALTER TABLE sales_routes ' + additions.join(', '));
     routeSchemaInitialized = true;
   } catch (err) {
     throw new Error(`Skema rute gagal disiapkan: ${err.message}`, { cause: err });
@@ -82,6 +91,7 @@ function formatRouteRow(row) {
     alamat_tujuan: row.alamat_tujuan || row.customer_address || '',
     urutan: Number(row.urutan || 1),
     catatan: row.catatan || '',
+    has_visit_evidence: Boolean(row.has_visit_evidence),
     catatan_hasil: row.catatan_hasil || '',
     alasan_perubahan: row.alasan_perubahan || '',
     status: normalizeStatus(row.status),
@@ -94,7 +104,10 @@ function formatRouteRow(row) {
 }
 
 const BASE_SELECT = `
-  SELECT sr.*,
+  SELECT sr.id, sr.sales_id, sr.customer_id, sr.tanggal, sr.waktu_mulai, sr.waktu_selesai,
+         sr.nama_tujuan, sr.alamat_tujuan, sr.urutan, sr.catatan, sr.catatan_hasil,
+         sr.alasan_perubahan, sr.status, sr.created_by, sr.updated_at, sr.created_at,
+         sr.visit_photo IS NOT NULL AS has_visit_evidence,
          u.name AS sales_name,
          c.nama_toko AS customer_name,
          c.alamat AS customer_address,
@@ -443,7 +456,16 @@ router.patch('/:id/status', async (req, res) => {
     }
     const existing = existingRows[0];
 
-    const actor = await resolveActor(req);
+    const attaching = req.body.evidence !== undefined;
+    const actor = attaching ? await resolveAuthenticatedUser(req) : await resolveActor(req);
+    if (attaching && (!actor?.is_active || actor.role !== 'sales' ||
+        actor.membership_status !== 'aktif' || Number(actor.id) !== Number(existing.sales_id))) {
+      return res.status(403).json({ message: 'Hanya sales aktif yang ditugaskan dapat menyimpan bukti kunjungan.' });
+    }
+    const evidence = attaching ? readEvidence(req.body.evidence || {}) : null;
+    if (attaching && !evidence) {
+      return res.status(400).json({ message: 'Sertakan koordinat yang valid dan foto JPG atau PNG maksimal 900 KB.' });
+    }
     if (actor && !isManagerRole(actor) && Number(actor.id) !== Number(existing.sales_id)) {
       return res.status(403).json({
         message: 'Akses ditolak: Anda hanya dapat memperbarui status jadwal kunjungan Anda sendiri.',
@@ -453,12 +475,16 @@ router.patch('/:id/status', async (req, res) => {
     const finalNote = catatan_hasil !== undefined ? String(catatan_hasil).trim() : existing.catatan_hasil;
     const updaterId = actor ? actor.id : existing.sales_id;
 
-    await pool.query(
+    const [result] = await pool.query(
       `UPDATE sales_routes
        SET status = ?, catatan_hasil = ?, updated_by = ?, updated_at = NOW()
-       WHERE id = ?`,
-      [nextStatus, finalNote, updaterId, routeId]
+           ${attaching ? ', visit_photo = ?, visit_lat = ?, visit_lng = ?' : ''}
+       WHERE id = ? ${attaching ? 'AND sales_id = ?' : ''}`,
+      [nextStatus, finalNote, updaterId, ...(attaching ? [evidence.bytes, evidence.latitude, evidence.longitude] : []),
+        routeId, ...(attaching ? [actor.id] : [])]
     );
+
+    if (!result.affectedRows) return res.status(409).json({ message: 'Penugasan jadwal telah berubah.' });
 
     try {
       await pool.query(
@@ -474,6 +500,7 @@ router.patch('/:id/status', async (req, res) => {
 
     const [updatedRows] = await pool.query(`${BASE_SELECT} WHERE sr.id = ? LIMIT 1`, [routeId]);
     return res.json({
+      evidence_saved: attaching,
       status: true,
       message: `Status kunjungan diperbarui menjadi ${nextStatus}.`,
       data: formatRouteRow(updatedRows[0]),
@@ -481,6 +508,25 @@ router.patch('/:id/status', async (req, res) => {
   } catch (error) {
     console.error('[PATCH /api/routes/:id/status] Error:', error);
     return res.status(500).json({ message: 'Gagal memperbarui status kunjungan: ' + error.message });
+  }
+});
+
+router.get('/:id/evidence', async (req, res) => {
+  try {
+    const actor = await resolveAuthenticatedUser(req);
+    if (!actor?.is_active) return res.status(403).json({ message: 'Silakan masuk kembali.' });
+    await ensureRouteSchema();
+    const [rows] = await pool.query(
+      'SELECT visit_photo, visit_lat, visit_lng FROM sales_routes WHERE id = ? AND (? OR sales_id = ?)',
+      [Number(req.params.id), isManagerRole(actor), actor.id]
+    );
+    if (!rows[0]?.visit_photo) return res.status(404).json({ message: 'Bukti kunjungan tidak ditemukan.' });
+    res.set('Cache-Control', 'no-store');
+    return res.json({ photo: rows[0].visit_photo.toString('base64'),
+      latitude: Number(rows[0].visit_lat), longitude: Number(rows[0].visit_lng) });
+  } catch (error) {
+    console.error('[GET route evidence]', error);
+    return res.status(500).json({ message: 'Gagal memuat bukti kunjungan.' });
   }
 });
 

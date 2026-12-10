@@ -24,7 +24,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
   int? _salesFilterId;
   int? _productFilterId;
   String? _dateFilter;
-  DateTimeRange? _ownerPeriod;
+  DateTimeRange? _selectedPeriod;
 
   @override
   void initState() {
@@ -76,7 +76,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
     }
   }
 
-  List<SalesTransaction> _filteredTransactions({required bool isOwner}) {
+  List<SalesTransaction> _filteredTransactions({required bool isManager}) {
     return _transactions.where((t) {
       if (_statusFilter != 'Semua' &&
           t.statusLabel.toLowerCase() != _statusFilter.toLowerCase()) {
@@ -92,7 +92,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
       if (_dateFilter != null && _dateFilter!.isNotEmpty && t.tanggal != _dateFilter) {
         return false;
       }
-      return !isOwner || ReportDateFilter.includes(t.tanggal, _ownerPeriod);
+      return !isManager || ReportDateFilter.includes(t.tanggal, _selectedPeriod);
     }).toList();
   }
 
@@ -630,7 +630,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
     final user = context.watch<AuthProvider>().currentUser;
     final isManager = user?.isManager ?? false;
     final isOwner = user?.isSuperAdmin ?? false;
-    final filtered = _filteredTransactions(isOwner: isOwner);
+    final filtered = _filteredTransactions(isManager: isManager);
     final salesOptions = isOwner
         ? {for (final tx in _transactions) tx.salesId: tx.salesName}
         : {for (final sales in _salesList) sales.id!: sales.name};
@@ -704,17 +704,17 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                   ),
                   const SizedBox(height: 14),
 
-                  if (isOwner) ...[
+                  if (isManager) ...[
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text('Filter Data', style: TextStyle(fontWeight: FontWeight.bold)),
                         TextButton(
-                          onPressed: _ownerPeriod == null && _salesFilterId == null &&
+                          onPressed: _selectedPeriod == null && _salesFilterId == null &&
                                   _productFilterId == null && _statusFilter == 'Semua'
                               ? null
                               : () => setState(() {
-                                    _ownerPeriod = null;
+                                    _selectedPeriod = null;
                                     _salesFilterId = null;
                                     _productFilterId = null;
                                     _statusFilter = 'Semua';
@@ -724,8 +724,9 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                       ],
                     ),
                     ReportDateFilter(
-                      range: _ownerPeriod,
-                      onChanged: (range) => setState(() => _ownerPeriod = range),
+                      range: _selectedPeriod,
+                      lastDate: isOwner ? null : DateTime(2030),
+                      onChanged: (range) => setState(() => _selectedPeriod = range),
                     ),
                     const SizedBox(height: 8),
                   ],
@@ -805,7 +806,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                           ),
                         ),
                       ),
-                      if (!isOwner) OutlinedButton.icon(
+                      if (!isManager) OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           backgroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -828,7 +829,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                           }
                         },
                       ),
-                      if (!isOwner && _dateFilter != null)
+                      if (!isManager && _dateFilter != null)
                         IconButton(
                           icon: const Icon(Icons.close, size: 18),
                           onPressed: () => setState(() => _dateFilter = null),

@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Lokasi digunakan untuk bukti absensi dan saat Sales mengaktifkan berbagi posisi.</string>
+	<string>Lokasi digunakan untuk bukti absensi, bukti kunjungan rute, dan saat Sales mengaktifkan berbagi posisi.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Kamera digunakan untuk mengambil foto bukti absensi.</string>
+	<string>Kamera digunakan untuk mengambil foto bukti absensi dan kunjungan rute sales.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Galeri digunakan untuk memilih foto bukti absensi.</string>
 	<key>CFBundleDevelopmentRegion</key>

@@ -6,6 +6,7 @@ import '../../providers/auth_provider.dart';
 import '../../services/monitoring_service.dart';
 import '../../services/transaction_service.dart';
 import '../../widgets/app_drawer.dart';
+import '../../widgets/sales_dashboard.dart';
 import '../../widgets/user_avatar.dart';
 import 'fr02_master_barang_screen.dart';
 import 'fr03_master_harga_screen.dart';
@@ -35,7 +36,12 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     if (user == null) return;
     _loadedForUserId = user.id;
     try {
-      final summary = await MonitoringService.loadSummary(currentUser: user);
+      final today = user.isAdmin ? TransactionService.todayYmd() : null;
+      final summary = await MonitoringService.loadSummary(
+        currentUser: user,
+        startDate: today,
+        endDate: today,
+      );
       if (mounted) {
         setState(() => _dashboardSummary = summary);
       }
@@ -192,7 +198,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     }
 
     final user = authProvider.currentUser;
-    if (user != null && _loadedForUserId != user.id) {
+    final showCharts = user?.isSuperAdmin == true || user?.isSales == true;
+    if (user != null && !showCharts && _loadedForUserId != user.id) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _loadDashboardSummary();
       });
@@ -246,7 +253,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           onPressed: () => _scaffoldKey.currentState?.openDrawer(),
         ),
         title: Text(
-          'Dashboard $userRole',
+          user?.isSuperAdmin == true ? 'Dashboard Owner' : 'Dashboard $userRole',
           style: const TextStyle(color: kTextColor, fontWeight: FontWeight.bold),
         ),
         backgroundColor: Colors.white,
@@ -270,7 +277,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           ),
         ],
       ),
-      body: SafeArea(
+      body: showCharts
+          ? SalesDashboard(user: user!, key: ValueKey((user.id, user.role)))
+          : SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.only(bottom: 24),
           child: Column(

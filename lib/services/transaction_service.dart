@@ -322,6 +322,28 @@ class TransactionService {
     } catch (_) {}
   }
 
+  static Future<List<SalesTransaction>> fetchSalesReport(
+    String start,
+    String end, {
+    int? salesId,
+  }) async {
+    if (_isTestEnv) {
+      return (await loadCached(salesId: salesId)).where((t) =>
+          t.tanggal.compareTo(start) >= 0 && t.tanggal.compareTo(end) <= 0).toList();
+    }
+    final base = await AuthService.resolveBaseUrl();
+    final uri = Uri.parse('$base/transactions/report').replace(queryParameters: {
+      'start_date': start, 'end_date': end, 'status_verifikasi': 'disetujui',
+    });
+    final token = await SessionService().getToken();
+    final response = await http.get(uri, headers: {
+      'Accept': 'application/json', if (token != null) 'Authorization': 'Bearer $token',
+    }).timeout(const Duration(seconds: 10));
+    if (response.statusCode != 200) throw Exception('Gagal memuat laporan penjualan.');
+    final data = jsonDecode(response.body)['data'] as List;
+    return data.map((row) => SalesTransaction.fromJson(row as Map<String, dynamic>)).toList();
+  }
+
   static Future<List<SalesTransaction>> fetchTransactions({int? salesId}) async {
     final cached = await loadCached(salesId: salesId);
     if (_isTestEnv) return cached;

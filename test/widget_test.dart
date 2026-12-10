@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -100,7 +102,7 @@ void main() {
     expect(find.text('Ringkasan Kinerja Hari Ini'), findsNothing);
   });
 
-  testWidgets('Dashboard allows authenticated user to view menu and profile banner',
+  testWidgets('Owner dashboard charts approved revenue and changes period',
       (WidgetTester tester) async {
     final authProvider = AuthProvider();
     await tester.runAsync(() async {
@@ -122,16 +124,34 @@ void main() {
 
     // User yang sudah login dapat mengakses dashboard
     expect(find.text('Akses Dashboard Dibatasi'), findsNothing);
-    expect(find.text('Ringkasan Kinerja Hari Ini'), findsOneWidget);
-    expect(find.text('Halo, Dimas Brahamsyah Santosa Putra!'), findsOneWidget);
-    expect(find.text('Superadmin (Owner)'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Dashboard Owner'), findsOneWidget);
+    expect(find.text('Omzet harian'), findsOneWidget);
+    expect(find.text('1 transaksi disetujui'), findsOneWidget);
+    expect(find.text('Rp 370.000'), findsOneWidget);
+    expect(find.text('Produk dengan omzet tertinggi'), findsOneWidget);
+    await tester.tap(find.text('4 minggu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Omzet mingguan'), findsOneWidget);
   });
 
   testWidgets('FR09 screen displays Daftar Izin Sales with Approve and Reject buttons for Admin',
       (WidgetTester tester) async {
     final authProvider = AuthProvider();
+    final today = DateTime.now();
+    final yesterday = DateTime(today.year, today.month, today.day - 1, 10);
     await tester.runAsync(() async {
       await authProvider.login('admin@majubersama.com', 'password123');
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('leave_requests_cache_v1', jsonEncode([
+        {
+          'id': 1,
+          'sales_id': 3,
+          'sales_name': 'Muhammad Ulil Abshor',
+          'created_at': yesterday.toIso8601String(),
+          'status': 'menunggu',
+        },
+      ]));
     });
 
     await tester.pumpWidget(
@@ -150,6 +170,10 @@ void main() {
     // Verifikasi judul layar Admin/Owner adalah "Daftar Izin Sales"
     expect(find.text('Daftar Izin Sales'), findsOneWidget);
     expect(find.text('Pusat Verifikasi Izin Sales'), findsOneWidget);
+    expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Hari Ini')).selected, isTrue);
+    expect(find.text('Muhammad Ulil Abshor'), findsNothing);
+    await tester.tap(find.widgetWithText(ChoiceChip, '7 Hari Terakhir'));
+    await tester.pumpAndSettle();
 
     // Verifikasi daftar izin menampilkan nama sales pertama
     expect(find.text('Muhammad Ulil Abshor'), findsOneWidget);
@@ -159,7 +183,10 @@ void main() {
     expect(find.text('Reject'), findsWidgets);
 
     // Uji klik tombol Approve pada item pertama
-    await tester.tap(find.text('Approve').first);
+    final approve = find.text('Approve').first;
+    await tester.ensureVisible(approve);
+    await tester.pumpAndSettle();
+    await tester.tap(approve);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -283,7 +310,7 @@ void main() {
 
     // Verifikasi Modul Utama di dalam Sidebar Menu
     expect(find.descendant(of: drawerFinder, matching: find.text('NAVIGASI UTAMA')), findsOneWidget);
-    expect(find.descendant(of: drawerFinder, matching: find.text('Dashboard Sales')), findsOneWidget);
+    expect(find.descendant(of: drawerFinder, matching: find.text('Dashboard Owner')), findsOneWidget);
     expect(find.descendant(of: drawerFinder, matching: find.text('MASTER DATA & LOGISTIK')), findsOneWidget);
     expect(find.descendant(of: drawerFinder, matching: find.text('Data Barang')), findsOneWidget);
     expect(find.descendant(of: drawerFinder, matching: find.text('Daftar Harga')), findsOneWidget);
@@ -304,7 +331,7 @@ void main() {
 
     expect(find.descendant(of: drawerFinder, matching: find.text('AKUN & PENGATURAN')), findsOneWidget);
     expect(find.descendant(of: drawerFinder, matching: find.text('Profil Saya')), findsOneWidget);
-    expect(find.descendant(of: drawerFinder, matching: find.text('Keluar (Logout)')), findsOneWidget);
+    expect(find.descendant(of: drawerFinder, matching: find.text('Keluar (Logout)')), findsNothing);
 
     // Uji navigasi: Klik salah satu menu di sidebar (Data Barang)
     await tester.tap(find.descendant(of: drawerFinder, matching: find.text('Data Barang')));
@@ -364,7 +391,7 @@ void main() {
     expect(find.descendant(of: drawerFinder, matching: find.text('Daftarkan Sales Baru')), findsNothing);
   });
 
-  testWidgets('Sales dashboard and profile reflect Google account linking status',
+  testWidgets('Sales dashboard scopes revenue to the account and Google linking stays in profile',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1.0;
@@ -391,9 +418,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Verifikasi banner rekomendasi penautan Google muncul di dashboard Sales
-    expect(find.text('Tautkan Akun Google Anda'), findsOneWidget);
-    expect(find.text('Masuk cepat di lapangan tanpa perlu ketik kata sandi.'), findsOneWidget);
+    expect(find.text('Omzet disetujui'), findsOneWidget);
+    expect(find.text('Belum ada transaksi disetujui pada periode ini.'), findsOneWidget);
+    expect(find.text('Rp 370.000'), findsNothing);
+    expect(find.text('Tautkan Akun Google Anda'), findsNothing);
 
     // 2. Buka FR11 Profil Screen untuk Sales
     await tester.pumpWidget(
@@ -617,6 +645,8 @@ void main() {
 
   testWidgets('FR10 Admin and Owner can view Penerimaan Pengajuan Barang, verify metrics, and accept or reject requests',
       (WidgetTester tester) async {
+    final today = DateTime.now();
+    final yesterday = DateTime(today.year, today.month, today.day - 1);
     tester.view.physicalSize = const Size(1280, 1400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -660,7 +690,7 @@ void main() {
       jenis: JenisPengajuanStok.tambah,
       qtyDiajukan: 10,
       alasan: 'Pengajuan Tambah Stok',
-      tanggalPengajuan: '3 Nov 2026',
+      tanggalPengajuan: StockRequestItem.formatShortDate(yesterday.toIso8601String()),
       status: StatusPengajuanStok.menunggu,
     );
     await InventoryService.saveCachedProducts([dummyProduct]);
@@ -685,6 +715,9 @@ void main() {
     expect(find.text('Menunggu'), findsWidgets);
     expect(find.text('Diterima'), findsOneWidget);
     expect(find.text('Ajukan Barang'), findsNothing); // Tombol ajukan barang tidak muncul untuk Admin/Owner
+    expect(find.text('Terima'), findsNothing);
+    await tester.tap(find.widgetWithText(ChoiceChip, '7 Hari Terakhir'));
+    await tester.pumpAndSettle();
 
     // 3. Verifikasi tombol Terima & Tolak muncul di baris tabel untuk Admin
     expect(find.text('Terima'), findsOneWidget);

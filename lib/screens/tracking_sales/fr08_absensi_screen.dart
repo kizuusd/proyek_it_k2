@@ -2,12 +2,16 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import '../../constants.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/attendance_service.dart';
+import '../../widgets/location_map.dart';
+import '../../widgets/attendance_location_detail.dart';
 import '../../widgets/report_date_filter.dart';
 
 class FR08AbsensiScreen extends StatefulWidget {
@@ -29,7 +33,6 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
   final TextEditingController _noteCtrl = TextEditingController();
   String _statusFilter = 'Semua'; // Semua, Hadir, Terlambat, Izin, Sakit, Alpa
   int? _selectedSalesFilter;
-  String? _selectedDateFilter;
   DateTimeRange? _selectedPeriod;
 
   @override
@@ -83,7 +86,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
     }
   }
 
-  List<AttendanceRecord> _filteredRecords({required bool isOwner}) {
+  List<AttendanceRecord> _filteredRecords({required bool isManager}) {
     return _records.where((r) {
       if (_statusFilter != 'Semua' &&
           r.statusLabel.toLowerCase() != _statusFilter.toLowerCase()) {
@@ -92,12 +95,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
       if (_selectedSalesFilter != null && r.salesId != _selectedSalesFilter) {
         return false;
       }
-      if (_selectedDateFilter != null &&
-          _selectedDateFilter!.isNotEmpty &&
-          r.tanggal != _selectedDateFilter) {
-        return false;
-      }
-      return !isOwner || ReportDateFilter.includes(r.tanggal, _selectedPeriod);
+      return !isManager || ReportDateFilter.includes(r.tanggal, _selectedPeriod);
     }).toList();
   }
 
@@ -546,9 +544,8 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
     final authProvider = context.watch<AuthProvider>();
     final user = authProvider.currentUser;
     final isManager = user?.isManager ?? false;
-    final isOwner = user?.isSuperAdmin ?? false;
-    final filtered = _filteredRecords(isOwner: isOwner);
-    final summaryRecords = isOwner ? filtered : _records;
+    final filtered = _filteredRecords(isManager: isManager);
+    final summaryRecords = isManager ? filtered : _records;
 
     final hadirCount = summaryRecords.where((r) => r.status == 'hadir').length;
     final lateCount = summaryRecords.where((r) => r.status == 'terlambat').length;
@@ -583,7 +580,9 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
                     _buildSalesCheckInOutCard(),
                     const SizedBox(height: 16),
                   ] else ...[
-                    _buildAdminSummaryAndFilters(hadirCount, lateCount, izinCount, isOwner: isOwner),
+                    _buildAdminSummaryAndFilters(
+                      hadirCount, lateCount, izinCount, isAdmin: user?.isAdmin == true,
+                    ),
                     const SizedBox(height: 16),
                   ],
 
@@ -858,7 +857,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
     int hadir,
     int terlambat,
     int izin, {
-    required bool isOwner,
+    required bool isAdmin,
   }) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -880,26 +879,24 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          if (isOwner) ...[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Filter Data', style: TextStyle(fontWeight: FontWeight.bold)),
-                TextButton(
-                  onPressed: _selectedSalesFilter == null &&
-                          _selectedPeriod == null &&
-                          _statusFilter == 'Semua'
-                      ? null
-                      : () => setState(() {
-                            _selectedSalesFilter = null;
-                            _selectedPeriod = null;
-                            _statusFilter = 'Semua';
-                          }),
-                  child: const Text('Reset Filter'),
-                ),
-              ],
-            ),
-          ],
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Filter Data', style: TextStyle(fontWeight: FontWeight.bold)),
+              TextButton(
+                onPressed: _selectedSalesFilter == null &&
+                        _selectedPeriod == null &&
+                        _statusFilter == 'Semua'
+                    ? null
+                    : () => setState(() {
+                          _selectedSalesFilter = null;
+                          _selectedPeriod = null;
+                          _statusFilter = 'Semua';
+                        }),
+                child: const Text('Reset Filter'),
+              ),
+            ],
+          ),
           Row(
             children: [
               Expanded(
@@ -924,47 +921,14 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
                   onChanged: (v) => setState(() => _selectedSalesFilter = v),
                 ),
               ),
-              const SizedBox(width: 8),
-              if (!isOwner) OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                ),
-                icon: const Icon(Icons.calendar_today_outlined, size: 16),
-                label: Text(
-                  _selectedDateFilter ?? 'Tanggal',
-                  style: const TextStyle(fontSize: 12),
-                ),
-                onPressed: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: DateTime.tryParse(_selectedDateFilter ?? '') ?? DateTime.now(),
-                    firstDate: DateTime(2024),
-                    lastDate: DateTime(2030),
-                  );
-                  if (picked != null && mounted) {
-                    setState(() {
-                      _selectedDateFilter =
-                          '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
-                    });
-                  }
-                },
-              ),
-              if (!isOwner && _selectedDateFilter != null)
-                IconButton(
-                  tooltip: 'Reset tanggal',
-                  icon: const Icon(Icons.close, size: 18),
-                  onPressed: () => setState(() => _selectedDateFilter = null),
-                ),
             ],
           ),
-          if (isOwner) ...[
-            const SizedBox(height: 8),
-            ReportDateFilter(
-              range: _selectedPeriod,
-              onChanged: (range) => setState(() => _selectedPeriod = range),
-            ),
-          ],
+          const SizedBox(height: 8),
+          ReportDateFilter(
+            range: _selectedPeriod,
+            lastDate: isAdmin ? DateTime(2030) : null,
+            onChanged: (range) => setState(() => _selectedPeriod = range),
+          ),
         ],
       ),
     );
@@ -1006,20 +970,71 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
               if (data == null) {
                 return const SizedBox(height: 100, child: Center(child: CircularProgressIndicator()));
               }
+              final point = LatLng(data.latitude, data.longitude);
               return SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Image.memory(
-                      data.photo,
-                      height: 220,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, error, stackTrace) => const Text('Foto tidak dapat ditampilkan.'),
+                    Text(checkout ? 'Lokasi Check-Out' : 'Lokasi Check-In'),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: SizedBox(
+                        height: 220,
+                        child: FlutterMap(
+                          options: MapOptions(
+                            backgroundColor: const Color(0xFFF4F3EE),
+                            initialCenter: point,
+                            initialZoom: 17,
+                            minZoom: 2,
+                            maxZoom: 19,
+                            interactionOptions: const InteractionOptions(
+                              flags: InteractiveFlag.drag |
+                                  InteractiveFlag.pinchZoom |
+                                  InteractiveFlag.doubleTapZoom |
+                                  InteractiveFlag.scrollWheelZoom,
+                            ),
+                          ),
+                          children: [
+                            const StreetMapLayer(),
+                            MarkerLayer(
+                              markers: [
+                                Marker(
+                                  point: point,
+                                  width: 36,
+                                  height: 36,
+                                  alignment: const Alignment(0, -0.8),
+                                  child: IconButton(
+                                    padding: EdgeInsets.zero,
+                                    tooltip: 'Detail lokasi absensi',
+                                    icon: const Icon(Icons.location_on, color: kPrimaryColor, size: 36),
+                                    onPressed: () => showAttendanceLocationDetail(context,
+                                      name: record.salesName,
+                                      description: checkout ? 'Lokasi Check-Out' : 'Lokasi Check-In',
+                                      point: point, record: record,
+                                      loadedEvidence: data, loadedCheckout: checkout),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const OpenStreetMapAttribution(),
+                          ],
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 12),
-                    const Text('Koordinat Lokasi'),
-                    SelectableText('${data.latitude.toStringAsFixed(6)}, ${data.longitude.toStringAsFixed(6)}'),
+                    GoogleMapsButton(point: point),
+                    const SizedBox(height: 8),
+                    Text(checkout ? 'Foto Check-Out' : 'Foto Check-In'),
+                    const SizedBox(height: 6),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 144, maxHeight: 108),
+                      child: Image.memory(
+                        data.photo,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, error, stackTrace) => const Text('Foto tidak dapat ditampilkan.'),
+                      ),
+                    ),
                   ],
                 ),
               );
@@ -1076,16 +1091,37 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
               ],
             ),
             const SizedBox(height: 8),
-            Row(
+            Wrap(
+              spacing: 14,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Icon(Icons.login_rounded, size: 15, color: Color(0xFF047857)),
-                const SizedBox(width: 4),
-                Text('Masuk: ${rec.checkinTime ?? '-'}', style: const TextStyle(fontSize: 12.5)),
-                const SizedBox(width: 14),
-                const Icon(Icons.logout_rounded, size: 15, color: Color(0xFFDC2626)),
-                const SizedBox(width: 4),
-                Text('Pulang: ${rec.checkoutTime ?? '-'}', style: const TextStyle(fontSize: 12.5)),
-                const Spacer(),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.login_rounded, size: 15, color: Color(0xFF047857)),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        'Masuk: ${rec.checkinTime ?? '-'}',
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                    ),
+                  ],
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.logout_rounded, size: 15, color: Color(0xFFDC2626)),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        'Pulang: ${rec.checkoutTime ?? '-'}',
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                    ),
+                  ],
+                ),
                 Text(
                   rec.formattedDurasi,
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: kPrimaryColor),

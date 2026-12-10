@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'attendance_service.dart';
 import 'auth_service.dart';
 import 'feature_debug_log.dart';
 import 'session_service.dart';
@@ -15,12 +16,15 @@ class SalesPosition {
     required this.salesCode,
     this.latitude,
     this.longitude,
+    this.accuracy,
     this.recordedAt,
     this.source,
+    this.attendance,
   });
 
   factory SalesPosition.fromJson(Map<String, dynamic> json) {
     final id = json['id'] as int;
+    final accuracy = (json['accuracy'] as num?)?.toDouble();
     return SalesPosition(
       id: id,
       name: json['name'] as String,
@@ -29,8 +33,16 @@ class SalesPosition {
           'SLS-${id.toString().padLeft(3, '0')}',
       latitude: (json['latitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble(),
+      accuracy: accuracy != null && accuracy.isFinite && accuracy > 0
+          ? accuracy
+          : null,
       recordedAt: DateTime.tryParse(json['recorded_at'] as String? ?? ''),
       source: json['source'] as String?,
+      attendance: json['attendance'] == null
+          ? null
+          : AttendanceRecord.fromJson(
+              json['attendance'] as Map<String, dynamic>,
+            ),
     );
   }
 
@@ -39,8 +51,10 @@ class SalesPosition {
   final String salesCode;
   final double? latitude;
   final double? longitude;
+  final double? accuracy;
   final DateTime? recordedAt;
   final String? source;
+  final AttendanceRecord? attendance;
 
   bool get hasPosition => latitude != null && longitude != null;
 }

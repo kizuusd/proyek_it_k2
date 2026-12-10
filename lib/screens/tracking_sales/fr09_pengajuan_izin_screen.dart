@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../constants.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/auth_service.dart';
+import '../../widgets/report_date_filter.dart';
 import '../../widgets/user_avatar.dart';
 import 'home_dashboard_screen.dart';
 
@@ -197,6 +198,7 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
 
   // Filter untuk tampilan Admin/Owner & Riwayat Sales
   String _filterStatus = 'Semua';
+  DateTimeRange? _requestPeriod;
   String _salesHistoryFilter = 'Semua';
 
   void _backToDashboard() {
@@ -911,7 +913,7 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
       ),
       body: SafeArea(
         child: isManagement
-            ? _buildAdminOwnerView(reviewerTitle)
+            ? _buildAdminOwnerView(reviewerTitle, filterByDate: user?.isAdmin == true)
             : _buildSalesView(
                 user?.id,
                 user?.name ?? 'Sales Lapangan',
@@ -926,8 +928,11 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
   // ============================================================
   // TAMPILAN ADMIN & OWNER: "DAFTAR IZIN SALES" DENGAN APPROVE & REJECT
   // ============================================================
-  Widget _buildAdminOwnerView(String reviewerTitle) {
-    final filteredList = _daftarIzin.where((item) {
+  Widget _buildAdminOwnerView(String reviewerTitle, {required bool filterByDate}) {
+    final requests = filterByDate
+        ? _daftarIzin.where((item) => ReportDateFilter.includes(item.tanggalPengajuan, _requestPeriod)).toList()
+        : _daftarIzin;
+    final filteredList = requests.where((item) {
       // Pada menu Semua dan Menunggu, hanya tampilkan yang belum di-acc/ditolak (masih menunggu).
       // Begitu sudah di-acc atau ditolak, item langsung keluar dari Semua dan masuk ke Disetujui/Ditolak.
       if (_filterStatus == 'Semua' || _filterStatus == 'Menunggu') {
@@ -938,9 +943,9 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
       return true;
     }).toList();
 
-    final pendingCount = _daftarIzin.where((i) => i.status == StatusIzin.pending).length;
-    final approvedCount = _daftarIzin.where((i) => i.status == StatusIzin.approved).length;
-    final rejectedCount = _daftarIzin.where((i) => i.status == StatusIzin.rejected).length;
+    final pendingCount = requests.where((i) => i.status == StatusIzin.pending).length;
+    final approvedCount = requests.where((i) => i.status == StatusIzin.approved).length;
+    final rejectedCount = requests.where((i) => i.status == StatusIzin.rejected).length;
 
     return Column(
       children: [
@@ -1007,6 +1012,18 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
             ],
           ),
         ),
+
+        if (filterByDate)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: ReportDateFilter(
+                range: _requestPeriod,
+                onChanged: (range) => setState(() => _requestPeriod = range),
+              ),
+            ),
+          ),
 
         // Filter Chips (Semua, Menunggu, Disetujui, Ditolak)
         SingleChildScrollView(

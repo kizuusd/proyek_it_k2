@@ -1,17 +1,16 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:flutter_map_vector_tiles/flutter_map_vector_tiles.dart' as vt;
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../constants.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/sales_position_service.dart';
+import '../../widgets/location_map.dart';
+import '../../widgets/attendance_location_detail.dart';
 
 class FR06MonitoringPosisiScreen extends StatefulWidget {
   const FR06MonitoringPosisiScreen({
@@ -33,9 +32,9 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
   static const _sharingInterval = Duration(seconds: 30);
   static const _mapBlue = Color(0xFF2465B3);
   static const _mapInk = Color(0xFF233547);
+  static const _detailZoom = 16.0;
 
   final _mapController = MapController();
-  late final Future<vt.Style?> _streetStyle;
   List<SalesPosition> _positions = [];
   Timer? _refreshTimer;
   Timer? _sharingTimer;
@@ -52,20 +51,6 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
   @override
   void initState() {
     super.initState();
-    const styleReader = vt.StyleReader(
-      uri: 'asset://assets/maps/osm_streets.json',
-      cache: false,
-      headers: {
-        if (!kIsWeb) 'User-Agent': 'CV-Maju-Bersama-Tracking-Sales/1.0',
-      },
-    );
-    _streetStyle = styleReader.read().then<vt.Style?>(
-      (style) => style,
-      onError: (Object error) {
-        positionDebug.failure('Memuat style peta OpenStreetMap', error);
-        return null;
-      },
-    );
     WidgetsBinding.instance.addObserver(this);
     unawaited(_loadPositions());
     _refreshTimer = Timer.periodic(_refreshInterval, (_) {
@@ -87,7 +72,6 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
     WidgetsBinding.instance.removeObserver(this);
     _refreshTimer?.cancel();
     _sharingTimer?.cancel();
-    unawaited(_streetStyle.then((style) => style?.dispose()));
     _mapController.dispose();
     super.dispose();
   }
@@ -257,7 +241,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
     return CameraFit.coordinates(
       coordinates: points.toList(),
       padding: const EdgeInsets.fromLTRB(40, 84, 62, 50),
-      maxZoom: 15,
+      maxZoom: _detailZoom,
     );
   }
 
@@ -274,7 +258,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
   void _select(SalesPosition position) {
     setState(() => _selectedId = position.id);
     if (position.hasPosition) {
-      _mapController.move(_point(position), 15);
+      _mapController.move(_point(position), _detailZoom);
     }
   }
 
@@ -285,13 +269,21 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
   }
 
   String _positionLabel(SalesPosition position) {
-    if (position.recordedAt == null) return 'Belum ada koordinat';
+    if (!position.hasPosition) return 'Belum ada lokasi';
     final source = switch (position.source) {
       'check_in' => 'Check-in',
       'check_out' => 'Check-out',
-      _ => 'GPS',
+      'gps' => 'GPS',
+      _ => 'Lokasi tercatat',
     };
-    return '$source · ${_formatTime(position.recordedAt!)}';
+    return [
+      source,
+      if (position.recordedAt case final time?) _formatTime(time),
+      if (position.accuracy case final meters?)
+        'Perkiraan akurasi ±${meters.ceil()} m'
+      else
+        'Akurasi tidak tersedia',
+    ].join(' · ');
   }
 
   @override
@@ -388,6 +380,8 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
   }
 
   Widget _buildMap(List<SalesPosition> located, SalesPosition? selected) {
+    final focused = selected ?? (located.length == 1 ? located.single : null);
+    final accuracy = focused?.accuracy;
     return Stack(
       children: [
         FlutterMap(
@@ -404,28 +398,23 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
             ),
           ),
           children: [
-            FutureBuilder<vt.Style?>(
-              future: _streetStyle,
-              builder: (context, snapshot) {
-                final style = snapshot.data;
-                if (style != null) {
-                  return vt.VectorTileLayer(
-                    theme: style.theme,
-                    tileProviders: style.providers,
-                    tileOffset: vt.TileOffset.none,
-                  );
-                }
-                if (snapshot.connectionState == ConnectionState.done) {
-                  return TileLayer(
-                    urlTemplate:
-                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'com.example.demo_app',
-                    maxNativeZoom: 19,
-                  );
-                }
-                return const SizedBox.shrink();
-              },
-            ),
+            const StreetMapLayer(),
+            if (focused != null &&
+                focused.hasPosition &&
+                accuracy != null &&
+                accuracy > 0)
+              CircleLayer(
+                circles: [
+                  CircleMarker(
+                    point: _point(focused),
+                    radius: accuracy,
+                    useRadiusInMeter: true,
+                    color: _mapBlue.withValues(alpha: 0.15),
+                    borderColor: _mapBlue.withValues(alpha: 0.65),
+                    borderStrokeWidth: 2,
+                  ),
+                ],
+              ),
             MarkerLayer(
               markers: [
                 for (final position in located)
@@ -434,12 +423,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
                   _buildPin(selected, selected: true),
               ],
             ),
-            SimpleAttributionLayer.singleLink(
-              text: '© OpenStreetMap contributors',
-              onTap: () => launchUrl(
-                Uri.parse('https://www.openstreetmap.org/copyright'),
-              ),
-            ),
+            const OpenStreetMapAttribution(),
           ],
         ),
         if (selected != null)
@@ -455,27 +439,38 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
                   color: Colors.white,
                   elevation: 3,
                   borderRadius: BorderRadius.circular(18),
-                  child: ListTile(
-                    leading: const CircleAvatar(
-                      backgroundColor: Color(0xFFEAF2FE),
-                      foregroundColor: _mapBlue,
-                      child: Icon(Icons.place_outlined),
-                    ),
-                    title: Text(
-                      selected.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: _mapInk,
-                        fontWeight: FontWeight.w700,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ListTile(
+                        leading: const CircleAvatar(
+                          backgroundColor: Color(0xFFEAF2FE),
+                          foregroundColor: _mapBlue,
+                          child: Icon(Icons.place_outlined),
+                        ),
+                        title: Text(
+                          selected.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: _mapInk,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        subtitle: Text(_positionLabel(selected)),
+                        trailing: IconButton(
+                          tooltip: 'Tutup detail lokasi',
+                          onPressed: () => setState(() => _selectedId = null),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
                       ),
-                    ),
-                    subtitle: Text(_positionLabel(selected)),
-                    trailing: IconButton(
-                      tooltip: 'Tutup detail lokasi',
-                      onPressed: () => setState(() => _selectedId = null),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
+                      if (selected.hasPosition)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 12),
+                          child: GoogleMapsButton(point: _point(selected)),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -539,7 +534,12 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
         message: position.name,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => setState(() => _selectedId = position.id),
+          onTap: () {
+            setState(() => _selectedId = position.id);
+            showAttendanceLocationDetail(context, name: position.name,
+              description: _positionLabel(position), point: _point(position),
+              record: position.attendance);
+          },
           child: Stack(
             alignment: Alignment.topCenter,
             children: [

@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_service.dart';
+import 'attendance_service.dart';
 import 'session_service.dart';
 
 enum StatusKunjungan { belumDikunjungi, dalamPerjalanan, selesai, dibatalkan }
@@ -22,6 +23,7 @@ class RouteScheduleItem {
   String alasanPerubahan;
   StatusKunjungan status;
   String? updatedByName;
+  final bool hasVisitEvidence;
 
   RouteScheduleItem({
     required this.id,
@@ -38,6 +40,7 @@ class RouteScheduleItem {
     this.alasanPerubahan = '',
     this.status = StatusKunjungan.belumDikunjungi,
     this.updatedByName,
+    this.hasVisitEvidence = false,
   });
 
   static StatusKunjungan parseStatus(String? raw) {
@@ -97,12 +100,14 @@ class RouteScheduleItem {
       catatanHasil: json['catatan_hasil']?.toString() ?? '',
       alasanPerubahan: json['alasan_perubahan']?.toString() ?? '',
       status: parseStatus(json['status']?.toString()),
+      hasVisitEvidence: json['has_visit_evidence'] == true,
       updatedByName: json['updated_by_name']?.toString(),
     );
   }
 
   Map<String, dynamic> toJson() => {
         'id': id,
+        'has_visit_evidence': hasVisitEvidence,
         'sales_id': salesId,
         'sales_name': salesName,
         'tanggal': tanggal,
@@ -485,14 +490,31 @@ class RouteService {
     return updated;
   }
 
+  static Future<AttendanceEvidence> fetchVisitEvidence(int routeId) async {
+    final token = await SessionService().getToken();
+    if (token == null) throw Exception('Silakan masuk kembali.');
+    final response = await AuthService.request((base) => http.get(
+      Uri.parse('$base/routes/$routeId/evidence'),
+      headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 20)));
+    final body = jsonDecode(response.body);
+    if (response.statusCode != 200) throw Exception(body['message'] ?? 'Gagal memuat bukti kunjungan.');
+    return AttendanceEvidence(
+      photo: base64Decode(body['photo'] as String),
+      latitude: (body['latitude'] as num).toDouble(),
+      longitude: (body['longitude'] as num).toDouble(),
+    );
+  }
+
   static Future<RouteScheduleItem> updateVisitStatus({
     required int routeId,
     required int actorId,
     required String actorEmail,
     required StatusKunjungan status,
     String? catatanHasil,
+    AttendanceEvidence? evidence,
   }) async {
-    if (!_isTestEnv) {
+    if (!_isTestEnv || evidence != null) {
       try {
         await AuthService.resolveBaseUrl();
         final token = await SessionService().getToken();
@@ -505,15 +527,19 @@ class RouteService {
                 if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
               },
               body: jsonEncode({
+                if (evidence != null) 'evidence': evidence.toJson(),
                 'actor_id': actorId,
                 'actor_email': actorEmail,
                 'status': RouteScheduleItem.statusToApi(status),
                 if (catatanHasil != null) 'catatan_hasil': catatanHasil.trim(),
               }),
             )
-            .timeout(const Duration(seconds: 5));
+            .timeout(Duration(seconds: evidence == null ? 5 : 20));
         final body = jsonDecode(response.body);
         if (response.statusCode == 200) {
+          if (evidence != null && body['evidence_saved'] != true) {
+            throw Exception('Server belum mengonfirmasi penyimpanan bukti kunjungan.');
+          }
           final updated = RouteScheduleItem.fromJson(Map<String, dynamic>.from(body['data']));
           final all = await loadCached();
           final idx = all.indexWhere((r) => r.id == routeId);
@@ -524,7 +550,7 @@ class RouteService {
           throw Exception(body['message'] ?? 'Gagal memperbarui status kunjungan.');
         }
       } catch (e) {
-        if (e.toString().contains('Akses ditolak')) rethrow;
+        if (evidence != null || e.toString().contains('Akses ditolak')) rethrow;
       }
     }
 

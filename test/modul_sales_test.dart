@@ -1,8 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_vector_tiles/flutter_map_vector_tiles.dart' as vt;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shop_app/models/user_model.dart';
@@ -35,6 +38,8 @@ class _TestSalesPositionService extends SalesPositionService {
           salesCode: 'SLS-001',
           latitude: -6.2,
           longitude: 106.8,
+          accuracy: 24.6,
+          source: 'gps',
         ),
         SalesPosition(id: 2, name: 'Budi', salesCode: 'SLS-002'),
       ];
@@ -162,8 +167,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Quick Action Barang Sales tersedia di Dashboard Sales
-      expect(find.text('Barang Sales'), findsOneWidget);
+      expect(find.text('Omzet disetujui'), findsOneWidget);
 
       // Drawer memuat "Data Barang Sales" untuk role Sales
       await tester.tap(find.byIcon(Icons.menu_rounded));
@@ -543,6 +547,44 @@ void main() {
       expect(find.byType(DateRangePickerDialog), findsOneWidget);
     });
 
+    testWidgets('Admin only sees dated attendance and income for today by default', (tester) async {
+      final provider = AuthProvider()..useMock = true;
+      await tester.runAsync(() async {
+        expect(await provider.login('admin@majubersama.com', 'password123'), isTrue);
+      });
+
+      Future<void> open(Widget screen) async {
+        await tester.runAsync(() async {
+          await tester.pumpWidget(
+            ChangeNotifierProvider<AuthProvider>.value(
+              value: provider,
+              child: MaterialApp(home: screen),
+            ),
+          );
+        });
+        await tester.pumpAndSettle();
+      }
+
+      await open(const FR08AbsensiScreen());
+      expect(find.text('Daftar Kehadiran Sales (0)'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoiceChip, '7 Hari Terakhir'));
+      await tester.pumpAndSettle();
+      expect(find.text('Daftar Kehadiran Sales (2)'), findsOneWidget);
+      await tester.tap(find.text('Reset Filter'));
+      await tester.pumpAndSettle();
+      expect(find.text('Daftar Kehadiran Sales (0)'), findsOneWidget);
+
+      await open(const FR05PendapatanScreen());
+      expect(find.text('Daftar Catatan Penjualan (1)'), findsOneWidget);
+      expect(find.textContaining('Toko Sinar Makmur'), findsNothing);
+      await tester.tap(find.widgetWithText(ChoiceChip, '7 Hari Terakhir'));
+      await tester.pumpAndSettle();
+      expect(find.text('Daftar Catatan Penjualan (3)'), findsOneWidget);
+      await tester.tap(find.text('Reset Filter'));
+      await tester.pumpAndSettle();
+      expect(find.text('Daftar Catatan Penjualan (1)'), findsOneWidget);
+    });
+
     testWidgets('FR05 Owner defaults to today and totals the selected product', (tester) async {
       final provider = AuthProvider();
       await tester.runAsync(() async {
@@ -598,9 +640,102 @@ void main() {
         find.widgetWithText(ElevatedButton, 'Check-In'),
       ).onPressed, isNull);
     });
+
+    testWidgets('FR08 displays the saved check-in point on a map', (tester) async {
+      tester.view.physicalSize = const Size(412, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final provider = AuthProvider();
+      final record = await tester.runAsync(() async {
+        await provider.login('sales@majubersama.com', 'password123');
+        final sales = provider.currentUser!;
+        return AttendanceService.checkIn(
+          salesId: sales.id!,
+          salesName: sales.name,
+          salesEmail: sales.email,
+          evidence: AttendanceEvidence(
+            photo: Uint8List.fromList([1, 2, 3]),
+            latitude: -7.25,
+            longitude: 112.75,
+          ),
+        );
+      });
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AuthProvider>.value(
+          value: provider,
+          child: const MaterialApp(home: FR08AbsensiScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await http.runWithClient(() async {
+        final button = find.text('Bukti Check-In');
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+      }, () => MockClient((request) async {
+        expect(request.url.path, '/api/attendances/${record!.id}/evidence/checkin');
+        return http.Response(
+          '{"photo":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aPhoAAAAASUVORK5CYII=",'
+          '"latitude":-7.25,"longitude":112.75}',
+          200,
+        );
+      }));
+
+      expect(find.text('Lokasi Check-In'), findsOneWidget);
+      final point = tester.widget<MarkerLayer>(find.byType(MarkerLayer)).markers.single.point;
+      expect(point.latitude, -7.25);
+      expect(point.longitude, 112.75);
+      final photo = find.descendant(of: find.byType(AlertDialog), matching: find.byType(Image));
+      expect(tester.getSize(photo).width, lessThanOrEqualTo(144));
+      expect(tester.getSize(photo).height, lessThanOrEqualTo(108));
+      expect(tester.getTopLeft(photo).dy, greaterThan(tester.getBottomLeft(find.byType(FlutterMap)).dy));
+      expect(find.text('Buka di Google Maps'), findsOneWidget);
+      await tester.tap(find.byTooltip('Detail lokasi absensi'));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: find.byType(AlertDialog).last,
+          matching: find.bySemanticsLabel('Foto Check-In')), findsOneWidget);
+      expect(find.text('Belum ada Check-Out.'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
   });
 
   group('Doc 06 — Penjadwalan Rute Sales', () {
+    testWidgets('FR04 Admin defaults to today and can open a prior route', (tester) async {
+      final provider = AuthProvider();
+      final today = DateTime.now();
+      final yesterday = DateTime(today.year, today.month, today.day - 1);
+      await tester.runAsync(() async {
+        await provider.login('admin@majubersama.com', 'password123');
+        final route = RouteService.defaultRoutes().first;
+        route.tanggal = yesterday.toIso8601String().split('T').first;
+        await RouteService.saveCached([route]);
+      });
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AuthProvider>.value(
+          value: provider,
+          child: const MaterialApp(home: FR04PenjadwalanRuteScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Belum ada jadwal kunjungan pada filter ini.'), findsOneWidget);
+      await tester.tap(find.text('Hari Ini'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Switch to input'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), '${yesterday.month}/${yesterday.day}/${yesterday.year}');
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('Toko Sinar Makmur'), findsOneWidget);
+      await tester.tap(find.byTooltip('Kembali ke hari ini'));
+      await tester.pumpAndSettle();
+      expect(find.text('Toko Sinar Makmur'), findsNothing);
+    });
+
     test('Detects schedule conflict and validates end time after start time', () async {
       final today = RouteService.todayYmd();
       expect(
@@ -670,6 +805,11 @@ void main() {
 
       expect(find.text('Penjadwalan Rute'), findsOneWidget);
       expect(find.text('Update Status Kunjungan'), findsWidgets);
+      final updateButton = find.text('Update Status Kunjungan').first;
+      await tester.ensureVisible(updateButton);
+      await tester.tap(updateButton);
+      await tester.pumpAndSettle();
+      expect(find.text('Ambil foto dan lokasi'), findsOneWidget);
     });
   });
 
@@ -766,7 +906,14 @@ void main() {
       expect(summary.rejectedTxCount, 1);
     });
 
-    testWidgets('FR06 shows sales positions and lists sales without coordinates',
+    test('SalesPosition reads GPS accuracy when it is available', () {
+      final json = <String, dynamic>{'id': 1, 'name': 'Dewi'};
+      expect(SalesPosition.fromJson(json).accuracy, isNull);
+      expect(SalesPosition.fromJson({...json, 'accuracy': 0}).accuracy, isNull);
+      expect(SalesPosition.fromJson({...json, 'accuracy': 24.6}).accuracy, 24.6);
+    });
+
+    testWidgets('FR06 shows sales positions and estimated GPS accuracy',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1280, 1600);
       tester.view.devicePixelRatio = 1.0;
@@ -775,14 +922,14 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      final adminProvider = AuthProvider();
+      final ownerProvider = AuthProvider();
       await tester.runAsync(() async {
-        await adminProvider.login('admin@majubersama.com', 'password123');
+        await ownerProvider.login('owner@majubersama.com', 'password123');
       });
 
       await tester.pumpWidget(
         MultiProvider(
-          providers: [ChangeNotifierProvider<AuthProvider>.value(value: adminProvider)],
+          providers: [ChangeNotifierProvider<AuthProvider>.value(value: ownerProvider)],
           child: const MaterialApp(
             home: FR06MonitoringPosisiScreen(
               positionService: _TestSalesPositionService(),
@@ -803,10 +950,15 @@ void main() {
       expect(find.text('1 dari 2 sales memiliki posisi'), findsOneWidget);
       expect(find.byTooltip('Dewi'), findsOneWidget);
       expect(find.byTooltip('Budi'), findsNothing);
-      expect(find.text('SLS-002 · Belum ada koordinat'), findsOneWidget);
+      expect(find.text('SLS-002 · Belum ada lokasi'), findsOneWidget);
+      expect(find.textContaining('Perkiraan akurasi ±25 m'), findsOneWidget);
+      final circle = tester.widget<CircleLayer>(find.byType(CircleLayer)).circles.single;
+      expect(circle.radius, 24.6);
+      expect(circle.useRadiusInMeter, isTrue);
       await tester.tap(find.text('Dewi'));
       await tester.pump();
       expect(find.byTooltip('Tutup detail lokasi'), findsOneWidget);
+      expect(find.text('Buka di Google Maps'), findsOneWidget);
 
       tester.view.physicalSize = const Size(390, 844);
       await tester.pumpAndSettle();
@@ -816,6 +968,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byTooltip('Tutup detail lokasi'), findsNothing);
       expect(find.byTooltip('Dewi'), findsOneWidget);
+      await tester.tap(find.byTooltip('Dewi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Belum ada absensi untuk tanggal lokasi ini.'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
     });

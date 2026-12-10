@@ -23,54 +23,6 @@ class AppDrawer extends StatelessWidget {
     this.currentRoute = 'dashboard',
   });
 
-  void _confirmLogout(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
-          children: [
-            Icon(Icons.logout, color: Colors.redAccent),
-            SizedBox(width: 8),
-            Text(
-              'Konfirmasi Keluar',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
-        content: const Text(
-          'Apakah Anda yakin ingin keluar dari sesi akun ini?',
-          style: TextStyle(fontSize: 14),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child:
-                const Text('Batal', style: TextStyle(color: kSecondaryColor)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
-            ),
-            onPressed: () async {
-              Navigator.of(ctx).pop();
-              final authProvider =
-                  Provider.of<AuthProvider>(context, listen: false);
-              await authProvider.logout();
-              if (context.mounted) {
-                Navigator.pushNamedAndRemoveUntil(
-                    context, '/login', (route) => false);
-              }
-            },
-            child: const Text('Keluar', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
-  }
-
   void _navigateTo(BuildContext context, Widget page, String routeName) {
     Navigator.of(context).pop(); // Tutup drawer terlebih dahulu
     if (currentRoute == routeName) return;
@@ -251,7 +203,7 @@ class AppDrawer extends StatelessWidget {
                 _buildDrawerItem(
                   context: context,
                   icon: Icons.dashboard_rounded,
-                  title: 'Dashboard Sales',
+                  title: user?.isSuperAdmin == true ? 'Dashboard Owner' : 'Dashboard Sales',
                   routeName: 'dashboard',
                   onTap: () {
                     Navigator.of(context).pop();
@@ -393,18 +345,6 @@ class AppDrawer extends StatelessWidget {
                     'profil',
                   ),
                 ),
-                _buildDrawerItem(
-                  context: context,
-                  icon: Icons.logout_rounded,
-                  title: 'Keluar (Logout)',
-                  routeName: 'logout',
-                  iconColor: Colors.redAccent,
-                  textColor: Colors.redAccent,
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    _confirmLogout(context);
-                  },
-                ),
               ],
             ),
           ),
@@ -429,7 +369,7 @@ class AppDrawer extends StatelessWidget {
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
-                    'CV Maju Bersama â€¢ v1.0.0',
+                    'CV Maju Bersama v1.0.0',
                     style: TextStyle(
                       fontSize: 11,
                       color: kSecondaryColor,
@@ -473,8 +413,6 @@ class AppDrawer extends StatelessWidget {
     required IconData icon,
     required String title,
     required String routeName,
-    Color? iconColor,
-    Color? textColor,
     required VoidCallback onTap,
   }) {
     final bool isSelected = currentRoute == routeName;
@@ -502,15 +440,14 @@ class AppDrawer extends StatelessWidget {
           leading: Icon(
             icon,
             size: 22,
-            color: iconColor ??
-                (isSelected ? activeColor : const Color(0xFF4B5563)),
+            color: isSelected ? activeColor : const Color(0xFF4B5563),
           ),
           title: Text(
             title,
             style: TextStyle(
               fontSize: 13,
               fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-              color: textColor ?? (isSelected ? activeColor : kTextColor),
+              color: isSelected ? activeColor : kTextColor,
             ),
           ),
           trailing: isSelected

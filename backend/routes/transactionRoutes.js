@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { pool } = require('../config/db');
-const { resolveActor, isManagerRole } = require('./userRoutes');
+const { resolveActor, resolveAuthenticatedUser, isManagerRole } = require('./userRoutes');
 
 let txSchemaInitialized = false;
 
@@ -94,10 +94,11 @@ function formatTransactionRow(row, items = []) {
 // 1. GET /api/transactions
 //    Filter: sales_id, product_id, start_date, end_date, status_verifikasi
 // --------------------------------------------------------
-router.get('/', async (req, res) => {
+async function listTransactions(req, res) {
   try {
     await ensureTransactionSchema();
-    const { sales_id, product_id, start_date, end_date, status_verifikasi } = req.query;
+    const { product_id, start_date, end_date, status_verifikasi } = req.query;
+    const salesId = req.reportSalesId ?? (req.query.sales_id || null);
 
     let query = `
       SELECT t.*,
@@ -112,9 +113,9 @@ router.get('/', async (req, res) => {
     const conditions = [];
     const params = [];
 
-    if (sales_id) {
+    if (salesId != null) {
       conditions.push('t.sales_id = ?');
-      params.push(Number(sales_id));
+      params.push(Number(salesId));
     }
     if (start_date) {
       conditions.push('t.tanggal >= ?');
@@ -185,6 +186,22 @@ router.get('/', async (req, res) => {
   } catch (error) {
     console.error('[GET /api/transactions] Error:', error);
     return res.status(500).json({ message: 'Gagal memuat data transaksi penjualan: ' + error.message });
+  }
+}
+
+router.get('/', listTransactions);
+router.get('/report', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const actor = await resolveAuthenticatedUser(req);
+    if (!actor?.is_active || (!isManagerRole(actor) && actor.role !== 'sales')) {
+      return res.status(403).json({ message: 'Akun tidak dapat mengakses laporan penjualan.' });
+    }
+    if (actor.role === 'sales') req.reportSalesId = actor.id;
+    return listTransactions(req, res);
+  } catch (error) {
+    console.error('[GET transaction report] Error:', error);
+    return res.status(500).json({ message: 'Gagal memuat laporan penjualan.' });
   }
 });
 
