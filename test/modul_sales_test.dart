@@ -45,6 +45,80 @@ class _TestSalesPositionService extends SalesPositionService {
       ];
 }
 
+class _TestRealtimeTrackSalesPositionService extends SalesPositionService {
+  _TestRealtimeTrackSalesPositionService();
+
+  int _call = 0;
+
+  @override
+  Future<List<SalesPosition>> loadPositions() async {
+    _call++;
+    if (_call == 1) {
+      return [
+        SalesPosition(
+          id: 1,
+          name: 'Dewi',
+          salesCode: 'SLS-001',
+          latitude: -6.2010,
+          longitude: 106.8010,
+          accuracy: 15,
+          recordedAt: DateTime(2026, 12, 11, 8, 15),
+          source: 'gps',
+          track: [
+            SalesTrackPoint(
+              latitude: -6.2000,
+              longitude: 106.8000,
+              recordedAt: DateTime(2026, 12, 11, 8, 0),
+              source: 'check_in',
+            ),
+            SalesTrackPoint(
+              latitude: -6.2010,
+              longitude: 106.8010,
+              accuracy: 15,
+              recordedAt: DateTime(2026, 12, 11, 8, 15),
+              source: 'gps',
+            ),
+          ],
+        ),
+      ];
+    }
+    return [
+      SalesPosition(
+        id: 1,
+        name: 'Dewi',
+        salesCode: 'SLS-001',
+        latitude: -6.2025,
+        longitude: 106.8025,
+        accuracy: 12,
+        recordedAt: DateTime(2026, 12, 11, 8, 30),
+        source: 'gps',
+        track: [
+          SalesTrackPoint(
+            latitude: -6.2000,
+            longitude: 106.8000,
+            recordedAt: DateTime(2026, 12, 11, 8, 0),
+            source: 'check_in',
+          ),
+          SalesTrackPoint(
+            latitude: -6.2010,
+            longitude: 106.8010,
+            accuracy: 15,
+            recordedAt: DateTime(2026, 12, 11, 8, 15),
+            source: 'gps',
+          ),
+          SalesTrackPoint(
+            latitude: -6.2025,
+            longitude: 106.8025,
+            accuracy: 12,
+            recordedAt: DateTime(2026, 12, 11, 8, 30),
+            source: 'gps',
+          ),
+        ],
+      ),
+    ];
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -941,11 +1015,33 @@ void main() {
       expect(summary.rejectedTxCount, 1);
     });
 
-    test('SalesPosition reads GPS accuracy when it is available', () {
+    test('SalesPosition reads GPS accuracy and track points when available', () {
       final json = <String, dynamic>{'id': 1, 'name': 'Dewi'};
       expect(SalesPosition.fromJson(json).accuracy, isNull);
       expect(SalesPosition.fromJson({...json, 'accuracy': 0}).accuracy, isNull);
       expect(SalesPosition.fromJson({...json, 'accuracy': 24.6}).accuracy, 24.6);
+
+      final withTrack = SalesPosition.fromJson({
+        ...json,
+        'track': [
+          {
+            'latitude': -6.200,
+            'longitude': 106.800,
+            'source': 'check_in',
+            'recorded_at': '2026-12-11T08:00:00.000Z',
+          },
+          {
+            'latitude': -6.205,
+            'longitude': 106.805,
+            'accuracy': 12.0,
+            'source': 'gps',
+            'recorded_at': '2026-12-11T08:15:00.000Z',
+          },
+        ],
+      });
+      expect(withTrack.track.length, 2);
+      expect(withTrack.track.first.source, 'check_in');
+      expect(withTrack.track.last.accuracy, 12.0);
     });
 
     testWidgets('FR06 shows sales positions and estimated GPS accuracy',
@@ -1006,6 +1102,54 @@ void main() {
       await tester.tap(find.byTooltip('Dewi'));
       await tester.pumpAndSettle();
       expect(find.text('Belum ada absensi untuk tanggal lokasi ini.'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('FR06 renders realtime polyline movement track and updates on refresh',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1280, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final ownerProvider = AuthProvider();
+      await tester.runAsync(() async {
+        await ownerProvider.login('owner@majubersama.com', 'password123');
+      });
+
+      final trackService = _TestRealtimeTrackSalesPositionService();
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [ChangeNotifierProvider<AuthProvider>.value(value: ownerProvider)],
+          child: MaterialApp(
+            home: FR06MonitoringPosisiScreen(positionService: trackService),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Awalnya terdapat 2 titik jejak pada PolylineLayer
+      var polylineLayer = tester.widget<PolylineLayer>(find.byType(PolylineLayer));
+      expect(polylineLayer.polylines.single.points.length, 2);
+      expect(find.textContaining('Jejak: 2 titik'), findsOneWidget);
+
+      // Refresh realtime -> titik ke-3 masuk ke PolylineLayer
+      await tester.tap(find.byTooltip('Segarkan posisi'));
+      await tester.pumpAndSettle();
+
+      polylineLayer = tester.widget<PolylineLayer>(find.byType(PolylineLayer));
+      expect(polylineLayer.polylines.single.points.length, 3);
+      expect(find.textContaining('Jejak: 3 titik'), findsOneWidget);
+
+      // Buka Riwayat Jejak
+      await tester.tap(find.byTooltip('Riwayat jejak Dewi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Riwayat Jejak Perjalanan · Dewi'), findsOneWidget);
+      expect(find.textContaining('GPS (Posisi Terkini)'), findsOneWidget);
+      expect(find.textContaining('Check-in (Titik Awal)'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
     });

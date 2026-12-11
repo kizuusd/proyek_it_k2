@@ -9,8 +9,8 @@ import 'package:provider/provider.dart';
 import '../../constants.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/sales_position_service.dart';
-import '../../widgets/location_map.dart';
 import '../../widgets/attendance_location_detail.dart';
+import '../../widgets/location_map.dart';
 
 class FR06MonitoringPosisiScreen extends StatefulWidget {
   const FR06MonitoringPosisiScreen({
@@ -28,25 +28,36 @@ class FR06MonitoringPosisiScreen extends StatefulWidget {
 class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
     with WidgetsBindingObserver {
   static const _indonesia = LatLng(-2.5, 118);
-  static const _refreshInterval = Duration(seconds: 15);
-  static const _sharingInterval = Duration(seconds: 30);
+  static const _refreshInterval = Duration(seconds: 10);
+  static const _sharingInterval = Duration(seconds: 15);
   static const _mapBlue = Color(0xFF2465B3);
   static const _mapInk = Color(0xFF233547);
   static const _detailZoom = 16.0;
+  static const _trackPalette = <Color>[
+    Color(0xFF047857),
+    Color(0xFF7C3AED),
+    Color(0xFFD97706),
+    Color(0xFF0284C7),
+    Color(0xFFDB2777),
+  ];
 
   final _mapController = MapController();
+  final _distanceCalc = const Distance();
   List<SalesPosition> _positions = [];
+  final Map<int, List<SalesTrackPoint>> _liveTracks = {};
   Timer? _refreshTimer;
   Timer? _sharingTimer;
   String? _loadError;
   String? _sharingError;
   DateTime? _lastSentAt;
+  DateTime? _lastRefreshedAt;
   int? _selectedId;
   bool _hasLoaded = false;
   bool _loading = false;
   bool _sharing = false;
   bool _sending = false;
   bool _foreground = true;
+  bool _showTracks = true;
 
   @override
   void initState() {
@@ -76,6 +87,92 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
     super.dispose();
   }
 
+  void _mergeTracks(List<SalesPosition> positions) {
+    for (final pos in positions) {
+      final merged = <SalesTrackPoint>[];
+      final existing = _liveTracks[pos.id] ?? const <SalesTrackPoint>[];
+
+      void appendPoint(SalesTrackPoint pt) {
+        if (merged.isNotEmpty) {
+          final last = merged.last;
+          final sameCoords =
+              (last.latitude - pt.latitude).abs() < 1e-6 &&
+              (last.longitude - pt.longitude).abs() < 1e-6;
+          if (sameCoords && last.source == pt.source) return;
+        }
+        merged.add(pt);
+      }
+
+      if (pos.track.isNotEmpty) {
+        for (final pt in pos.track) {
+          appendPoint(pt);
+        }
+        // Tambahkan titik sesi terbaru yang mungkin belum masuk snapshot track
+        for (final pt in existing) {
+          final afterBackend = merged.isEmpty ||
+              (pt.recordedAt != null &&
+                  merged.last.recordedAt != null &&
+                  pt.recordedAt!.isAfter(merged.last.recordedAt!));
+          if (afterBackend) appendPoint(pt);
+        }
+      } else {
+        for (final pt in existing) {
+          appendPoint(pt);
+        }
+      }
+
+      // Hanya tambahkan koordinat latest ke jejak realtime jika sudah ada jejak
+      // atau merupakan pembaruan posisi berbeda selama sesi monitoring aktif.
+      if (pos.hasPosition) {
+        final latestPt = SalesTrackPoint(
+          latitude: pos.latitude!,
+          longitude: pos.longitude!,
+          accuracy: pos.accuracy,
+          recordedAt: pos.recordedAt,
+          source: pos.source,
+        );
+        if (merged.isNotEmpty) {
+          appendPoint(latestPt);
+        } else if (existing.isEmpty) {
+          merged.add(latestPt);
+        }
+      }
+
+      _liveTracks[pos.id] = merged;
+    }
+  }
+
+  List<SalesTrackPoint> _trackFor(SalesPosition position) {
+    final live = _liveTracks[position.id];
+    if (live != null && live.isNotEmpty) return live;
+    return position.track;
+  }
+
+  double _trackDistanceMeters(List<SalesTrackPoint> pts) {
+    if (pts.length < 2) return 0;
+    double total = 0;
+    for (var i = 1; i < pts.length; i++) {
+      total += _distanceCalc.as(
+        LengthUnit.Meter,
+        LatLng(pts[i - 1].latitude, pts[i - 1].longitude),
+        LatLng(pts[i].latitude, pts[i].longitude),
+      );
+    }
+    return total;
+  }
+
+  String _formatDistance(double meters) {
+    if (meters >= 1000) {
+      return '${(meters / 1000).toStringAsFixed(2)} km';
+    }
+    return '${meters.round()} m';
+  }
+
+  Color _trackColorFor(SalesPosition position, {bool selected = false}) {
+    if (selected) return _mapBlue;
+    return _trackPalette[position.id % _trackPalette.length];
+  }
+
   Future<void> _loadPositions() async {
     if (!mounted || _loading) return;
     setState(() => _loading = true);
@@ -87,10 +184,12 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
           _hasLoaded &&
           !_positions.any((position) => position.hasPosition) &&
           positions.any((position) => position.hasPosition);
+      _mergeTracks(positions);
       setState(() {
         _positions = positions;
         _hasLoaded = true;
         _loadError = null;
+        _lastRefreshedAt = DateTime.now();
       });
       if (firstMarkers) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -236,7 +335,15 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
       LatLng(position.latitude!, position.longitude!);
 
   CameraFit? _cameraFit(List<SalesPosition> located) {
-    final points = located.map(_point).toSet();
+    final points = <LatLng>{};
+    for (final p in located) {
+      points.add(_point(p));
+      if (_showTracks) {
+        for (final tp in _trackFor(p)) {
+          points.add(LatLng(tp.latitude, tp.longitude));
+        }
+      }
+    }
     if (points.isEmpty) return null;
     return CameraFit.coordinates(
       coordinates: points.toList(),
@@ -255,9 +362,30 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
     }
   }
 
+  void _fitSalesTrack(SalesPosition position) {
+    final track = _trackFor(position);
+    final coords = track
+        .map((e) => LatLng(e.latitude, e.longitude))
+        .toSet()
+        .toList();
+    if (coords.length >= 2) {
+      _mapController.fitCamera(
+        CameraFit.coordinates(
+          coordinates: coords,
+          padding: const EdgeInsets.fromLTRB(48, 120, 62, 60),
+          maxZoom: _detailZoom,
+        ),
+      );
+    } else if (position.hasPosition) {
+      _mapController.move(_point(position), _detailZoom);
+    }
+  }
+
   void _select(SalesPosition position) {
     setState(() => _selectedId = position.id);
-    if (position.hasPosition) {
+    if (_showTracks && _trackFor(position).length >= 2) {
+      _fitSalesTrack(position);
+    } else if (position.hasPosition) {
       _mapController.move(_point(position), _detailZoom);
     }
   }
@@ -268,22 +396,160 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
     return '${format.formatShortDate(local)} · ${format.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
   }
 
-  String _positionLabel(SalesPosition position) {
-    if (!position.hasPosition) return 'Belum ada lokasi';
-    final source = switch (position.source) {
+  String _formatShortClock(DateTime value) {
+    final local = value.toLocal();
+    final h = local.hour.toString().padLeft(2, '0');
+    final m = local.minute.toString().padLeft(2, '0');
+    final s = local.second.toString().padLeft(2, '0');
+    return '$h:$m:$s';
+  }
+
+  String _sourceLabel(String? source) {
+    return switch (source) {
       'check_in' => 'Check-in',
       'check_out' => 'Check-out',
       'gps' => 'GPS',
       _ => 'Lokasi tercatat',
     };
+  }
+
+  String _positionLabel(SalesPosition position) {
+    if (!position.hasPosition) return 'Belum ada lokasi';
     return [
-      source,
+      _sourceLabel(position.source),
       if (position.recordedAt case final time?) _formatTime(time),
       if (position.accuracy case final meters?)
         'Perkiraan akurasi ±${meters.ceil()} m'
       else
         'Akurasi tidak tersedia',
     ].join(' · ');
+  }
+
+  void _showTrackHistorySheet(SalesPosition position) {
+    final track = _trackFor(position);
+    final distMeters = _trackDistanceMeters(track);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.55,
+        maxChildSize: 0.85,
+        minChildSize: 0.35,
+        builder: (_, scrollCtrl) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const Icon(Icons.route_rounded, color: _mapBlue),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Riwayat Jejak Perjalanan · ${position.name}',
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.bold,
+                        color: _mapInk,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${track.length} titik lokasi tercatat · Total jarak ${_formatDistance(distMeters)}',
+                style: const TextStyle(fontSize: 12, color: kSecondaryColor),
+              ),
+              const Divider(height: 18),
+              Expanded(
+                child: track.isEmpty
+                    ? const Center(
+                        child: Text('Belum ada titik jejak perjalanan hari ini.'),
+                      )
+                    : ListView.separated(
+                        controller: scrollCtrl,
+                        itemCount: track.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (_, idx) {
+                          final pt = track[track.length - 1 - idx];
+                          final seq = track.length - idx;
+                          final isLatest = idx == 0;
+                          final isStart = idx == track.length - 1;
+                          return ListTile(
+                            dense: true,
+                            leading: CircleAvatar(
+                              radius: 14,
+                              backgroundColor: isLatest
+                                  ? _mapBlue
+                                  : isStart
+                                      ? const Color(0xFF047857)
+                                      : const Color(0xFFE2E8F0),
+                              child: Text(
+                                '$seq',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: (isLatest || isStart)
+                                      ? Colors.white
+                                      : _mapInk,
+                                ),
+                              ),
+                            ),
+                            title: Text(
+                              '${_sourceLabel(pt.source)}${isLatest ? ' (Posisi Terkini)' : isStart ? ' (Titik Awal)' : ''}',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${pt.latitude.toStringAsFixed(6)}, ${pt.longitude.toStringAsFixed(6)}'
+                              '${pt.accuracy != null ? ' · ±${pt.accuracy!.ceil()} m' : ''}',
+                              style: const TextStyle(fontSize: 11.5),
+                            ),
+                            trailing: Text(
+                              pt.recordedAt != null
+                                  ? _formatShortClock(pt.recordedAt!)
+                                  : '-',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: _mapInk,
+                              ),
+                            ),
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              _mapController.move(
+                                LatLng(pt.latitude, pt.longitude),
+                                _detailZoom,
+                              );
+                            },
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -299,12 +565,53 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
     return Scaffold(
       backgroundColor: const Color(0xFFF5F6F9),
       appBar: AppBar(
-        title: Text(
-          user?.isManager == true ? 'Monitoring Posisi Sales' : 'Posisi Saya',
+        title: Row(
+          children: [
+            Flexible(
+              child: Text(
+                user?.isManager == true ? 'Monitoring Posisi Sales' : 'Posisi Saya',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0xFFDCFCE7),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFF86EFAC)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.circle, size: 7, color: Color(0xFF15803D)),
+                  const SizedBox(width: 4),
+                  Text(
+                    _lastRefreshedAt != null
+                        ? 'LIVE ${_formatShortClock(_lastRefreshedAt!)}'
+                        : 'LIVE',
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF15803D),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
         backgroundColor: Colors.white,
         foregroundColor: kTextColor,
         actions: [
+          IconButton(
+            onPressed: () => setState(() => _showTracks = !_showTracks),
+            icon: Icon(
+              _showTracks ? Icons.route_rounded : Icons.route_outlined,
+              color: _showTracks ? _mapBlue : kSecondaryColor,
+            ),
+            tooltip: _showTracks ? 'Sembunyikan jejak' : 'Tampilkan jejak',
+          ),
           IconButton(
             onPressed: _loading ? null : _loadPositions,
             icon: const Icon(Icons.refresh_rounded),
@@ -382,6 +689,53 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
   Widget _buildMap(List<SalesPosition> located, SalesPosition? selected) {
     final focused = selected ?? (located.length == 1 ? located.single : null);
     final accuracy = focused?.accuracy;
+
+    final polylines = <Polyline>[];
+    final trackMarkers = <Marker>[];
+
+    if (_showTracks) {
+      for (final pos in located) {
+        final pts = _trackFor(pos);
+        if (pts.length < 2) continue;
+        final isSelected = pos.id == selected?.id;
+        final color = _trackColorFor(pos, selected: isSelected);
+        polylines.add(
+          Polyline(
+            points: pts.map((e) => LatLng(e.latitude, e.longitude)).toList(),
+            strokeWidth: isSelected ? 4.5 : 3.0,
+            color: isSelected ? color : color.withValues(alpha: 0.7),
+          ),
+        );
+
+        // Titik awal & titik perantara sebagai marker dot (agar CircleLayer tetap 1 untuk akurasi GPS)
+        for (var i = 0; i < pts.length - 1; i++) {
+          final pt = pts[i];
+          final isStart = i == 0;
+          trackMarkers.add(
+            Marker(
+              point: LatLng(pt.latitude, pt.longitude),
+              width: isStart ? 18 : 10,
+              height: isStart ? 18 : 10,
+              child: Tooltip(
+                message: isStart
+                    ? 'Titik awal · ${pos.name}'
+                    : '${_sourceLabel(pt.source)} · ${pt.recordedAt != null ? _formatShortClock(pt.recordedAt!) : ''}',
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: isStart ? const Color(0xFF047857) : color,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 1.8),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+      }
+    }
+
+    final selectedTrack = selected != null ? _trackFor(selected) : const <SalesTrackPoint>[];
+
     return Stack(
       children: [
         FlutterMap(
@@ -399,6 +753,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
           ),
           children: [
             const StreetMapLayer(),
+            if (polylines.isNotEmpty) PolylineLayer(polylines: polylines),
             if (focused != null &&
                 focused.hasPosition &&
                 accuracy != null &&
@@ -417,6 +772,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
               ),
             MarkerLayer(
               markers: [
+                ...trackMarkers,
                 for (final position in located)
                   if (position.id != selected?.id) _buildPin(position),
                 if (selected != null && selected.hasPosition)
@@ -434,7 +790,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
             child: Align(
               alignment: Alignment.topLeft,
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 340),
+                constraints: const BoxConstraints(maxWidth: 360),
                 child: Material(
                   color: Colors.white,
                   elevation: 3,
@@ -465,10 +821,41 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
                           icon: const Icon(Icons.close_rounded),
                         ),
                       ),
+                      if (selectedTrack.length >= 2)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                          child: Text(
+                            'Jejak perjalanan: ${selectedTrack.length} titik · ${_formatDistance(_trackDistanceMeters(selectedTrack))}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF047857),
+                            ),
+                          ),
+                        ),
                       if (selected.hasPosition)
                         Padding(
-                          padding: const EdgeInsets.only(left: 12),
-                          child: GoogleMapsButton(point: _point(selected)),
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              GoogleMapsButton(point: _point(selected)),
+                              if (selectedTrack.length >= 2)
+                                TextButton.icon(
+                                  onPressed: () => _fitSalesTrack(selected),
+                                  icon: const Icon(Icons.route_rounded, size: 16),
+                                  label: const Text('Lihat Jejak'),
+                                ),
+                              if (selectedTrack.isNotEmpty)
+                                TextButton.icon(
+                                  onPressed: () =>
+                                      _showTrackHistorySheet(selected),
+                                  icon: const Icon(Icons.history_rounded, size: 16),
+                                  label: const Text('Riwayat Jejak'),
+                                ),
+                            ],
+                          ),
                         ),
                     ],
                   ),
@@ -536,9 +923,13 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
           behavior: HitTestBehavior.opaque,
           onTap: () {
             setState(() => _selectedId = position.id);
-            showAttendanceLocationDetail(context, name: position.name,
-              description: _positionLabel(position), point: _point(position),
-              record: position.attendance);
+            showAttendanceLocationDetail(
+              context,
+              name: position.name,
+              description: _positionLabel(position),
+              point: _point(position),
+              record: position.attendance,
+            );
           },
           child: Stack(
             alignment: Alignment.topCenter,
@@ -603,17 +994,48 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
                     itemCount: _positions.length,
                     itemBuilder: (context, index) {
                       final position = _positions[index];
+                      final track = _trackFor(position);
+                      final hasTrack = track.length >= 2;
                       return ListTile(
                         selected: position.id == _selectedId,
                         leading: Icon(
                           position.hasPosition
                               ? Icons.location_on_outlined
                               : Icons.location_off_outlined,
+                          color: hasTrack
+                              ? _trackColorFor(
+                                  position,
+                                  selected: position.id == _selectedId,
+                                )
+                              : null,
                         ),
                         title: Text(position.name),
-                        subtitle: Text(
-                          '${position.salesCode} · ${_positionLabel(position)}',
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${position.salesCode} · ${_positionLabel(position)}',
+                            ),
+                            if (hasTrack)
+                              Text(
+                                'Jejak: ${track.length} titik · ${_formatDistance(_trackDistanceMeters(track))}',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF047857),
+                                ),
+                              ),
+                          ],
                         ),
+                        trailing: track.isNotEmpty
+                            ? IconButton(
+                                tooltip: 'Riwayat jejak ${position.name}',
+                                icon: const Icon(Icons.route_rounded, size: 20),
+                                onPressed: () =>
+                                    _showTrackHistorySheet(position),
+                              )
+                            : null,
                         onTap: position.hasPosition
                             ? () => _select(position)
                             : null,

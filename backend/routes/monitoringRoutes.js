@@ -49,6 +49,65 @@ async function requireLocationSession(req, res, next) {
   }
 }
 
+function buildTrackPoints(trackRows, attRow) {
+  const points = [];
+  if (attRow) {
+    if (attRow.checkin_at && attRow.checkin_lat != null && attRow.checkin_lng != null) {
+      points.push({
+        latitude: Number(attRow.checkin_lat),
+        longitude: Number(attRow.checkin_lng),
+        accuracy: null,
+        source: 'check_in',
+        recorded_at: new Date(attRow.checkin_at).toISOString(),
+        _ts: new Date(attRow.checkin_at).getTime(),
+      });
+    }
+    if (attRow.checkout_at && attRow.checkout_lat != null && attRow.checkout_lng != null) {
+      points.push({
+        latitude: Number(attRow.checkout_lat),
+        longitude: Number(attRow.checkout_lng),
+        accuracy: null,
+        source: 'check_out',
+        recorded_at: new Date(attRow.checkout_at).toISOString(),
+        _ts: new Date(attRow.checkout_at).getTime(),
+      });
+    }
+  }
+  for (const r of trackRows) {
+    points.push({
+      latitude: Number(r.latitude),
+      longitude: Number(r.longitude),
+      accuracy: r.accuracy != null ? Number(r.accuracy) : null,
+      source: 'gps',
+      recorded_at: new Date(r.recorded_at).toISOString(),
+      _ts: new Date(r.recorded_at).getTime(),
+    });
+  }
+  points.sort((a, b) => a._ts - b._ts);
+
+  // Deduplikasi titik berurutan dengan koordinat identik dan sumber sama
+  const deduped = [];
+  for (const pt of points) {
+    const prev = deduped[deduped.length - 1];
+    if (
+      prev &&
+      Math.abs(prev.latitude - pt.latitude) < 1e-6 &&
+      Math.abs(prev.longitude - pt.longitude) < 1e-6 &&
+      prev.source === pt.source
+    ) {
+      continue;
+    }
+    deduped.push({
+      latitude: pt.latitude,
+      longitude: pt.longitude,
+      accuracy: pt.accuracy,
+      source: pt.source,
+      recorded_at: pt.recorded_at,
+    });
+  }
+  return deduped;
+}
+
 router.get('/positions', requireLocationSession, async (req, res) => {
   const actor = req.locationActor;
   const isManager = isManagerRole(actor);
@@ -58,6 +117,11 @@ router.get('/positions', requireLocationSession, async (req, res) => {
 
   try {
     await ensureAttendanceSchema();
+    const targetDate =
+      typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
+        ? req.query.date
+        : null;
+
     const [rows] = await pool.query(`
       SELECT a.id AS attendance_id, DATE_FORMAT(a.tanggal, '%Y-%m-%d') AS tanggal,
              TIME_FORMAT(a.checkin_at, '%H:%i') AS checkin_time,
@@ -95,7 +159,42 @@ router.get('/positions', requireLocationSession, async (req, res) => {
       ORDER BY u.name, u.id
     `, isManager ? [] : [actor.id]);
 
+    const salesIds = rows.map((r) => Number(r.id));
+    const tracksBySales = {};
+    const attBySales = {};
+
+    if (salesIds.length > 0) {
+      const dateExpr = targetDate ? '?' : 'CURDATE()';
+      const trackParams = targetDate ? [salesIds, targetDate] : [salesIds];
+      const [trackRows] = await pool.query(
+        `SELECT sales_id, latitude, longitude, accuracy, recorded_at
+         FROM location_tracks
+         WHERE sales_id IN (?) AND DATE(recorded_at) = ${dateExpr}
+         ORDER BY recorded_at ASC, id ASC`,
+        trackParams
+      );
+      for (const tr of trackRows) {
+        const sid = Number(tr.sales_id);
+        if (!tracksBySales[sid]) tracksBySales[sid] = [];
+        tracksBySales[sid].push(tr);
+      }
+
+      const attParams = targetDate ? [salesIds, targetDate] : [salesIds];
+      const [attRows] = await pool.query(
+        `SELECT sales_id, checkin_at, checkin_lat, checkin_lng, checkout_at, checkout_lat, checkout_lng
+         FROM attendances
+         WHERE sales_id IN (?) AND tanggal = ${dateExpr}
+         ORDER BY id DESC`,
+        attParams
+      );
+      for (const ar of attRows) {
+        const sid = Number(ar.sales_id);
+        if (!attBySales[sid]) attBySales[sid] = ar;
+      }
+    }
+
     return res.json({ data: rows.map((row) => {
+      const sid = Number(row.id);
       const candidates = [
         { source: 'gps', latitude: row.gps_lat, longitude: row.gps_lng, accuracy: row.gps_accuracy, time: row.gps_time },
         { source: 'check_out', latitude: row.out_lat, longitude: row.out_lng, time: row.out_time },
@@ -103,8 +202,9 @@ router.get('/positions', requireLocationSession, async (req, res) => {
       ].filter((position) => position.time != null);
       candidates.sort((a, b) => Number(b.time) - Number(a.time));
       const latest = candidates[0];
+      const track = buildTrackPoints(tracksBySales[sid] || [], attBySales[sid] || null);
       return {
-        id: Number(row.id),
+        id: sid,
         name: row.name,
         kode_sales: row.kode_sales,
         latitude: latest ? Number(latest.latitude) : null,
@@ -112,9 +212,10 @@ router.get('/positions', requireLocationSession, async (req, res) => {
         accuracy: latest?.accuracy != null ? Number(latest.accuracy) : null,
         recorded_at: latest ? new Date(Number(latest.time) * 1000).toISOString() : null,
         source: latest?.source ?? null,
+        track,
         attendance: row.attendance_id == null ? null : {
           id: Number(row.attendance_id),
-          sales_id: Number(row.id),
+          sales_id: sid,
           sales_name: row.name,
           tanggal: row.tanggal,
           checkin_time: row.checkin_time,
@@ -127,6 +228,44 @@ router.get('/positions', requireLocationSession, async (req, res) => {
   } catch (error) {
     console.error('[GET /api/monitoring/positions] Error:', error);
     return res.status(500).json({ message: 'Gagal memuat posisi sales.' });
+  }
+});
+
+router.get('/positions/:salesId/track', requireLocationSession, async (req, res) => {
+  const actor = req.locationActor;
+  const isManager = isManagerRole(actor);
+  const salesId = Number(req.params.salesId);
+  if (!isManager && Number(actor.id) !== salesId) {
+    return res.status(403).json({ message: 'Akses ditolak: Anda hanya dapat melihat jejak posisi sendiri.' });
+  }
+  const targetDate =
+    typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
+      ? req.query.date
+      : null;
+
+  try {
+    await ensureAttendanceSchema();
+    const dateExpr = targetDate ? '?' : 'CURDATE()';
+    const params = targetDate ? [salesId, targetDate] : [salesId];
+    const [trackRows] = await pool.query(
+      `SELECT sales_id, latitude, longitude, accuracy, recorded_at
+       FROM location_tracks
+       WHERE sales_id = ? AND DATE(recorded_at) = ${dateExpr}
+       ORDER BY recorded_at ASC, id ASC`,
+      params
+    );
+    const [attRows] = await pool.query(
+      `SELECT sales_id, checkin_at, checkin_lat, checkin_lng, checkout_at, checkout_lat, checkout_lng
+       FROM attendances
+       WHERE sales_id = ? AND tanggal = ${dateExpr}
+       ORDER BY id DESC LIMIT 1`,
+      params
+    );
+    const track = buildTrackPoints(trackRows, attRows[0] || null);
+    return res.json({ status: true, count: track.length, data: track });
+  } catch (error) {
+    console.error('[GET /api/monitoring/positions/:salesId/track] Error:', error);
+    return res.status(500).json({ message: 'Gagal memuat jejak perjalanan sales.' });
   }
 });
 
