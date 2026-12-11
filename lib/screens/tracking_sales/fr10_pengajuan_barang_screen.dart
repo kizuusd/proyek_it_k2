@@ -29,6 +29,46 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
   String _selectedStatusFilter = 'Semua';
   DateTimeRange? _requestPeriod;
 
+  // Filter Bulan: 0 = Semua Bulan, 1..12 = Januari..Desember
+  int _selectedMonthFilter = DateTime.now().month;
+  // Filter Tahun: 0 = Semua Tahun
+  int _selectedYearFilter = DateTime.now().year;
+
+  static const List<String> _monthNames = [
+    'Semua Bulan',
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
+  ];
+
+  static const Map<String, int> _shortMonthMap = {
+    'jan': 1,
+    'feb': 2,
+    'mar': 3,
+    'apr': 4,
+    'mei': 5,
+    'may': 5,
+    'jun': 6,
+    'jul': 7,
+    'agu': 8,
+    'aug': 8,
+    'sep': 9,
+    'okt': 10,
+    'oct': 10,
+    'nov': 11,
+    'des': 12,
+    'dec': 12,
+  };
+
   final _formKey = GlobalKey<FormState>();
   final _dialogFormKey = GlobalKey<FormState>();
   int? _selectedProductId;
@@ -47,6 +87,53 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
     _qtyCtrl.dispose();
     _alasanCtrl.dispose();
     super.dispose();
+  }
+
+  /// Parsing tanggal pengajuan dari format "11 Des 2026" maupun "2026-12-11"
+  DateTime? _parseTanggalPengajuan(String raw) {
+    final cleaned = raw.trim();
+    if (cleaned.isEmpty) return null;
+
+    // Coba format ISO (YYYY-MM-DD...)
+    final isoParsed = DateTime.tryParse(cleaned.split(' ').first);
+    if (isoParsed != null) return isoParsed;
+
+    // Format "11 Des 2026"
+    final parts = cleaned.split(RegExp(r'\s+'));
+    if (parts.length >= 3) {
+      final day = int.tryParse(parts[0]);
+      final monthKey = parts[1].toLowerCase().substring(
+          0, parts[1].length >= 3 ? 3 : parts[1].length);
+      final month = _shortMonthMap[monthKey];
+      final year = int.tryParse(parts[2]);
+      if (day != null && month != null && year != null) {
+        return DateTime(year, month, day);
+      }
+    }
+    return null;
+  }
+
+  bool _matchesMonthYearFilter(String tanggalPengajuan) {
+    if (_selectedMonthFilter == 0 && _selectedYearFilter == 0) return true;
+    final parsed = _parseTanggalPengajuan(tanggalPengajuan);
+    if (parsed == null) return true;
+    if (_selectedMonthFilter != 0 && parsed.month != _selectedMonthFilter) {
+      return false;
+    }
+    if (_selectedYearFilter != 0 && parsed.year != _selectedYearFilter) {
+      return false;
+    }
+    return true;
+  }
+
+  List<int> get _availableYears {
+    final years = <int>{DateTime.now().year};
+    for (final r in _requests) {
+      final dt = _parseTanggalPengajuan(r.tanggalPengajuan);
+      if (dt != null) years.add(dt.year);
+    }
+    final list = years.toList()..sort((a, b) => b.compareTo(a));
+    return list;
   }
 
   ProductItem get _currentSelectedProduct {
@@ -1058,6 +1145,144 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
     );
   }
 
+  Widget _buildMonthYearFilterBar(Color roleColor) {
+    final years = _availableYears;
+    final hasActiveMonthFilter =
+        _selectedMonthFilter != 0 || _selectedYearFilter != 0;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.calendar_month_rounded, size: 18, color: roleColor),
+              const SizedBox(width: 6),
+              const Text(
+                'Filter Periode:',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF334155),
+                ),
+              ),
+            ],
+          ),
+          // Dropdown Bulan
+          Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(
+                color: _selectedMonthFilter != 0
+                    ? roleColor
+                    : const Color(0xFFCBD5E1),
+              ),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<int>(
+                value: _selectedMonthFilter,
+                icon: Icon(Icons.keyboard_arrow_down_rounded,
+                    size: 18, color: roleColor),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF0F172A),
+                ),
+                items: List.generate(_monthNames.length, (idx) {
+                  return DropdownMenuItem<int>(
+                    value: idx,
+                    child: Text(_monthNames[idx]),
+                  );
+                }),
+                onChanged: (val) {
+                  if (val != null) {
+                    setState(() => _selectedMonthFilter = val);
+                  }
+                },
+              ),
+            ),
+          ),
+          // Dropdown Tahun
+          Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(
+                color: _selectedYearFilter != 0
+                    ? roleColor
+                    : const Color(0xFFCBD5E1),
+              ),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<int>(
+                value: _selectedYearFilter,
+                icon: Icon(Icons.keyboard_arrow_down_rounded,
+                    size: 18, color: roleColor),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF0F172A),
+                ),
+                items: [
+                  const DropdownMenuItem<int>(
+                    value: 0,
+                    child: Text('Semua Tahun'),
+                  ),
+                  ...years.map(
+                    (y) => DropdownMenuItem<int>(
+                      value: y,
+                      child: Text('$y'),
+                    ),
+                  ),
+                ],
+                onChanged: (val) {
+                  if (val != null) {
+                    setState(() => _selectedYearFilter = val);
+                  }
+                },
+              ),
+            ),
+          ),
+          if (hasActiveMonthFilter)
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF64748B),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: () {
+                setState(() {
+                  _selectedMonthFilter = 0;
+                  _selectedYearFilter = 0;
+                });
+              },
+              icon: const Icon(Icons.close, size: 15),
+              label: const Text(
+                'Semua Waktu',
+                style: TextStyle(fontSize: 12),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
@@ -1065,9 +1290,17 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
     final isManager = (user?.isSuperAdmin == true || user?.isAdmin == true);
 
     final isAdmin = user?.isAdmin == true;
-    final requests = isAdmin
-        ? _requests.where((r) => ReportDateFilter.includes(r.tanggalPengajuan, _requestPeriod)).toList()
-        : _requests;
+    final requests = _requests.where((r) {
+      if (isAdmin &&
+          !ReportDateFilter.includes(r.tanggalPengajuan, _requestPeriod)) {
+        return false;
+      }
+      if (!_matchesMonthYearFilter(r.tanggalPengajuan)) {
+        return false;
+      }
+      return true;
+    }).toList();
+
     final filteredRequests = requests.where((r) {
       if (_selectedStatusFilter == 'Menunggu') {
         return r.status == StatusPengajuanStok.menunggu;
@@ -1700,7 +1933,9 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                     ),
                 ],
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 14),
+              _buildMonthYearFilterBar(roleColor),
+              const SizedBox(height: 14),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(

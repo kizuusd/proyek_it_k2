@@ -25,12 +25,15 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
   List<UserModel> _salesList = [];
   bool _isLoading = true;
   int? _salesFilterId;
-  String? _dateFilter;
+  // Diinisialisasi langsung dengan tanggal hari ini.
+  // Nilai '' (string kosong) digunakan saat pengguna memilih "Semua Tanggal".
+  late String _dateFilter;
   String _statusFilter = 'Semua';
 
   @override
   void initState() {
     super.initState();
+    _dateFilter = RouteService.todayYmd();
     _loadData();
   }
 
@@ -58,10 +61,10 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
     }
   }
 
-  List<RouteScheduleItem> _filteredRoutes(String? date) {
+  List<RouteScheduleItem> _filteredRoutes() {
     return _routes.where((r) {
       if (_salesFilterId != null && r.salesId != _salesFilterId) return false;
-      if (date != null && r.tanggal != date) return false;
+      if (_dateFilter.isNotEmpty && r.tanggal != _dateFilter) return false;
       if (_statusFilter != 'Semua' &&
           r.statusLabel.toLowerCase() != _statusFilter.toLowerCase()) {
         return false;
@@ -87,7 +90,9 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
 
     final formKey = GlobalKey<FormState>();
     int selectedSalesId = editing?.salesId ?? activeSales.first.id ?? 3;
-    final tanggalCtrl = TextEditingController(text: editing?.tanggal ?? RouteService.todayYmd());
+    final tanggalCtrl = TextEditingController(
+      text: editing?.tanggal ?? (_dateFilter.isNotEmpty ? _dateFilter : RouteService.todayYmd()),
+    );
     final startCtrl = TextEditingController(text: editing?.waktuMulai ?? '09:00');
     final endCtrl = TextEditingController(text: editing?.waktuSelesai ?? '10:00');
     final tujuanCtrl = TextEditingController(text: editing?.namaTujuan ?? '');
@@ -641,9 +646,17 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().currentUser;
     final isManager = user?.isManager ?? false;
-    final isAdmin = user?.isAdmin ?? false;
-    final date = _dateFilter ?? (isAdmin ? RouteService.todayYmd() : null);
-    final filtered = _filteredRoutes(date);
+    final today = RouteService.todayYmd();
+    final filtered = _filteredRoutes();
+
+    final String dateButtonLabel;
+    if (_dateFilter.isEmpty) {
+      dateButtonLabel = 'Semua Tanggal';
+    } else if (_dateFilter == today) {
+      dateButtonLabel = 'Hari Ini ($_dateFilter)';
+    } else {
+      dateButtonLabel = _dateFilter;
+    }
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F6F9),
@@ -667,9 +680,9 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  if (isManager) ...[
-                    Row(
-                      children: [
+                  Row(
+                    children: [
+                      if (isManager) ...[
                         Expanded(
                           child: DropdownButtonFormField<int?>(
                             initialValue: _salesFilterId,
@@ -694,42 +707,43 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          ),
-                          icon: const Icon(Icons.calendar_today_outlined, size: 16),
-                          label: Text(
-                            _dateFilter ?? (isAdmin ? 'Hari Ini' : 'Semua Tanggal'),
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          onPressed: () async {
-                            final picked = await showDatePicker(
-                              context: context,
-                              initialDate: DateTime.tryParse(date ?? '') ?? DateTime.now(),
-                              firstDate: DateTime(2024),
-                              lastDate: DateTime(2030),
-                            );
-                            if (picked != null && mounted) {
-                              setState(() {
-                                _dateFilter =
-                                    '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
-                              });
-                            }
-                          },
+                      ] else
+                        const Spacer(),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
-                        if (_dateFilter != null)
-                          IconButton(
-                            tooltip: isAdmin ? 'Kembali ke hari ini' : 'Reset tanggal',
-                            icon: const Icon(Icons.close, size: 18),
-                            onPressed: () => setState(() => _dateFilter = null),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                  ],
+                        icon: const Icon(Icons.calendar_today_outlined, size: 16),
+                        label: Text(
+                          dateButtonLabel,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: DateTime.tryParse(_dateFilter) ?? DateTime.now(),
+                            firstDate: DateTime(2024),
+                            lastDate: DateTime(2030),
+                          );
+                          if (picked != null && mounted) {
+                            setState(() {
+                              _dateFilter =
+                                  '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+                            });
+                          }
+                        },
+                      ),
+                      if (_dateFilter.isNotEmpty)
+                        IconButton(
+                          tooltip: 'Tampilkan Semua Tanggal',
+                          icon: const Icon(Icons.close, size: 18),
+                          onPressed: () => setState(() => _dateFilter = ''),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
 
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
@@ -755,14 +769,23 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(16),
                       ),
-                      child: const Column(
+                      child: Column(
                         children: [
-                          Icon(Icons.route_outlined, size: 42, color: kSecondaryColor),
-                          SizedBox(height: 8),
+                          const Icon(Icons.route_outlined, size: 42, color: kSecondaryColor),
+                          const SizedBox(height: 8),
                           Text(
-                            'Belum ada jadwal kunjungan pada filter ini.',
-                            style: TextStyle(fontSize: 13, color: kSecondaryColor),
+                            _dateFilter == today
+                                ? 'Belum ada jadwal kunjungan untuk hari ini.'
+                                : 'Belum ada jadwal kunjungan pada filter ini.',
+                            style: const TextStyle(fontSize: 13, color: kSecondaryColor),
                           ),
+                          if (_dateFilter.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            TextButton(
+                              onPressed: () => setState(() => _dateFilter = ''),
+                              child: const Text('Tampilkan Semua Tanggal'),
+                            ),
+                          ],
                         ],
                       ),
                     )
