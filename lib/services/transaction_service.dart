@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_service.dart';
 import 'inventory_service.dart';
 import 'session_service.dart';
+import 'wib_date.dart';
 
 enum StatusVerifikasiTransaksi { menunggu, disetujui, ditolak }
 
@@ -181,15 +182,14 @@ class TransactionService {
   }
 
   static String todayYmd() {
-    final now = DateTime.now();
-    return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    return wibToday().toIso8601String().split('T').first;
   }
 
   static List<SalesTransaction> defaultTransactions() {
-    final today = todayYmd();
-    final yesterday = DateTime.now().subtract(const Duration(days: 1));
-    final yStr =
-        '${yesterday.year}-${yesterday.month.toString().padLeft(2, '0')}-${yesterday.day.toString().padLeft(2, '0')}';
+    final day = wibToday();
+    final today = day.toIso8601String().split('T').first;
+    final yesterday = DateTime(day.year, day.month, day.day - 1);
+    final yStr = yesterday.toIso8601String().split('T').first;
 
     return [
       SalesTransaction(

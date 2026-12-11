@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_service.dart';
 import 'attendance_service.dart';
 import 'session_service.dart';
+import 'wib_date.dart';
 
 enum StatusKunjungan { belumDikunjungi, dalamPerjalanan, selesai, dibatalkan }
 
@@ -137,8 +138,7 @@ class RouteService {
   }
 
   static String todayYmd() {
-    final now = DateTime.now();
-    return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    return wibToday().toIso8601String().split('T').first;
   }
 
   static List<RouteScheduleItem> defaultRoutes() {

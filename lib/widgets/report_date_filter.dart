@@ -6,21 +6,15 @@ class ReportDateFilter extends StatelessWidget {
     required this.range,
     required this.onChanged,
     this.lastDate,
+    this.currentDate,
   });
 
   final DateTimeRange? range;
   final ValueChanged<DateTimeRange?> onChanged;
   final DateTime? lastDate;
+  final DateTime? currentDate;
 
   static DateTime get today => DateUtils.dateOnly(DateTime.now());
-
-  static DateTimeRange get lastSevenDays {
-    final end = today;
-    return DateTimeRange(
-      start: DateTime(end.year, end.month, end.day - 6),
-      end: end,
-    );
-  }
 
   static bool includes(String date, DateTimeRange? range) {
     final parsed = _parseDate(date.trim());
@@ -65,8 +59,11 @@ class ReportDateFilter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final currentDay = today;
-    final week = lastSevenDays;
+    final currentDay = currentDate ?? today;
+    final week = DateTimeRange(
+      start: DateTime(currentDay.year, currentDay.month, currentDay.day - 6),
+      end: currentDay,
+    );
     final localizations = MaterialLocalizations.of(context);
     final selected = range ?? DateTimeRange(start: currentDay, end: currentDay);
     final startLabel = localizations.formatCompactDate(selected.start);

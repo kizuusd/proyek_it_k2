@@ -5,6 +5,7 @@ import '../../models/user_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/inventory_service.dart';
 import '../../services/transaction_service.dart';
+import '../../services/wib_date.dart';
 import '../../widgets/report_date_filter.dart';
 
 class FR05PendapatanScreen extends StatefulWidget {
@@ -23,7 +24,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
   String _statusFilter = 'Semua'; // Semua, Menunggu, Disetujui, Ditolak
   int? _salesFilterId;
   int? _productFilterId;
-  String? _dateFilter;
+  DateTime? _selectedDate;
   DateTimeRange? _selectedPeriod;
 
   @override
@@ -76,12 +77,8 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
     }
   }
 
-  List<SalesTransaction> _filteredTransactions({required bool isManager}) {
+  Iterable<SalesTransaction> _transactionsForPeriod(DateTimeRange period) {
     return _transactions.where((t) {
-      if (_statusFilter != 'Semua' &&
-          t.statusLabel.toLowerCase() != _statusFilter.toLowerCase()) {
-        return false;
-      }
       if (_salesFilterId != null && t.salesId != _salesFilterId) {
         return false;
       }
@@ -89,11 +86,8 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
           !t.items.any((it) => it.productId == _productFilterId)) {
         return false;
       }
-      if (_dateFilter != null && _dateFilter!.isNotEmpty && t.tanggal != _dateFilter) {
-        return false;
-      }
-      return !isManager || ReportDateFilter.includes(t.tanggal, _selectedPeriod);
-    }).toList();
+      return ReportDateFilter.includes(t.tanggal, period);
+    });
   }
 
   void _showCreateTransactionDialog() {
@@ -630,7 +624,14 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
     final user = context.watch<AuthProvider>().currentUser;
     final isManager = user?.isManager ?? false;
     final isOwner = user?.isSuperAdmin ?? false;
-    final filtered = _filteredTransactions(isManager: isManager);
+    final today = wibToday();
+    final selectedDay = isManager ? today : _selectedDate ?? today;
+    final dayRange = DateTimeRange(start: selectedDay, end: selectedDay);
+    final period = isManager ? _selectedPeriod ?? dayRange : dayRange;
+    final periodTransactions = _transactionsForPeriod(period).toList();
+    final filtered = periodTransactions.where((t) {
+      return _statusFilter == 'Semua' || t.statusLabel == _statusFilter;
+    }).toList();
     final salesOptions = isOwner
         ? {for (final tx in _transactions) tx.salesId: tx.salesName}
         : {for (final sales in _salesList) sales.id!: sales.name};
@@ -642,7 +643,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
         : {for (final product in _products) product.id: product.namaBarang};
     final productForOmzet = isOwner ? _productFilterId : null;
 
-    final approvedOmzet = filtered
+    final approvedOmzet = periodTransactions
         .where((t) => t.statusVerifikasi == StatusVerifikasiTransaksi.disetujui)
         .fold<int>(0, (sum, transaction) {
           if (productForOmzet == null) return sum + transaction.total;
@@ -651,7 +652,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
               .fold<int>(0, (subtotal, item) => subtotal + item.subtotal);
         });
     final pendingCount =
-        filtered.where((t) => t.statusVerifikasi == StatusVerifikasiTransaksi.menunggu).length;
+        periodTransactions.where((t) => t.statusVerifikasi == StatusVerifikasiTransaksi.menunggu).length;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F6F9),
@@ -663,7 +664,8 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: kPrimaryColor),
-            onPressed: _loadData,
+            tooltip: 'Muat Ulang',
+            onPressed: _isLoading ? null : _loadData,
           ),
         ],
       ),
@@ -691,7 +693,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          TransactionService.formatRp(approvedOmzet),
+                          approvedOmzet == 0 ? 'Rp0' : TransactionService.formatRp(approvedOmzet),
                           style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 6),
@@ -725,6 +727,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                     ),
                     ReportDateFilter(
                       range: _selectedPeriod,
+                      currentDate: today,
                       lastDate: isOwner ? null : DateTime(2030),
                       onChanged: (range) => setState(() => _selectedPeriod = range),
                     ),
@@ -813,26 +816,25 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
                         icon: const Icon(Icons.calendar_today_outlined, size: 15),
-                        label: Text(_dateFilter ?? 'Tanggal', style: const TextStyle(fontSize: 11.5)),
+                        label: Text(selectedDay.toIso8601String().split('T').first, style: const TextStyle(fontSize: 11.5)),
                         onPressed: () async {
                           final picked = await showDatePicker(
                             context: context,
-                            initialDate: DateTime.tryParse(_dateFilter ?? '') ?? DateTime.now(),
+                            initialDate: selectedDay,
+                            currentDate: today,
                             firstDate: DateTime(2024),
                             lastDate: DateTime(2030),
                           );
                           if (picked != null && mounted) {
-                            setState(() {
-                              _dateFilter =
-                                  '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
-                            });
+                            setState(() => _selectedDate = picked);
                           }
                         },
                       ),
-                      if (!isManager && _dateFilter != null)
+                      if (!isManager && _selectedDate != null)
                         IconButton(
+                          tooltip: 'Kembali ke hari ini',
                           icon: const Icon(Icons.close, size: 18),
-                          onPressed: () => setState(() => _dateFilter = null),
+                          onPressed: () => setState(() => _selectedDate = null),
                         ),
                     ],
                   ),
@@ -856,7 +858,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                           Icon(Icons.receipt_long_outlined, size: 42, color: kSecondaryColor),
                           SizedBox(height: 8),
                           Text(
-                            'Belum ada catatan penjualan pada filter ini.',
+                            'Belum ada transaksi pada filter ini.',
                             style: TextStyle(fontSize: 13, color: kSecondaryColor),
                           ),
                         ],

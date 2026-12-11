@@ -2,6 +2,9 @@ const express = require('express');
 const router = express.Router();
 const { pool } = require('../config/db');
 const { resolveActor, resolveAuthenticatedUser, isManagerRole } = require('./userRoutes');
+const jakartaDate = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit',
+});
 
 let txSchemaInitialized = false;
 
@@ -189,7 +192,10 @@ async function listTransactions(req, res) {
   }
 }
 
-router.get('/', listTransactions);
+router.get('/', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  return listTransactions(req, res);
+});
 router.get('/report', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
@@ -312,7 +318,7 @@ router.post('/', async (req, res) => {
       });
     }
 
-    const txDate = tanggal || new Date().toISOString().split('T')[0];
+    const txDate = tanggal || jakartaDate.format(new Date());
     const kodeTransaksi = `TRX-${txDate.replace(/-/g, '')}-${String(Date.now()).slice(-4)}`;
 
     const [txRes] = await conn.query(

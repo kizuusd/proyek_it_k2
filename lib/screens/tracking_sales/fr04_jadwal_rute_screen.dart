@@ -12,6 +12,7 @@ import '../../models/user_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/auth_service.dart';
 import '../../services/route_service.dart';
+import '../../services/wib_date.dart';
 
 class FR04PenjadwalanRuteScreen extends StatefulWidget {
   const FR04PenjadwalanRuteScreen({Key? key}) : super(key: key);
@@ -26,6 +27,7 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
   bool _isLoading = true;
   int? _salesFilterId;
   String? _dateFilter;
+  bool _showAllDates = false;
   String _statusFilter = 'Semua';
 
   @override
@@ -46,13 +48,16 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
     List<UserModel> salesUsers = [];
     if (isManager) {
       final allUsers = await AuthService().getAllUsers();
-      salesUsers = allUsers.where((u) => u.isSales).toList();
+      salesUsers = allUsers.where((u) => u.isSales && u.id != null).toList();
     }
 
     if (mounted) {
       setState(() {
         _routes = fetchedRoutes;
         _salesList = salesUsers;
+        if (!salesUsers.any((sales) => sales.id == _salesFilterId)) {
+          _salesFilterId = null;
+        }
         _isLoading = false;
       });
     }
@@ -641,9 +646,11 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().currentUser;
     final isManager = user?.isManager ?? false;
-    final isAdmin = user?.isAdmin ?? false;
-    final date = _dateFilter ?? (isAdmin ? RouteService.todayYmd() : null);
+    final today = wibToday();
+    final todayYmd = today.toIso8601String().split('T').first;
+    final date = isManager && !_showAllDates ? _dateFilter ?? todayYmd : null;
     final filtered = _filteredRoutes(date);
+    final noRoutesToday = date == todayYmd && !_routes.any((r) => r.tanggal == date);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F6F9),
@@ -656,7 +663,7 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: kPrimaryColor),
             tooltip: 'Muat Ulang',
-            onPressed: _loadData,
+            onPressed: _isLoading ? null : _loadData,
           ),
         ],
       ),
@@ -702,30 +709,38 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                           ),
                           icon: const Icon(Icons.calendar_today_outlined, size: 16),
                           label: Text(
-                            _dateFilter ?? (isAdmin ? 'Hari Ini' : 'Semua Tanggal'),
+                            _showAllDates ? 'Semua Tanggal' : _dateFilter ?? 'Hari Ini',
                             style: const TextStyle(fontSize: 12),
                           ),
                           onPressed: () async {
                             final picked = await showDatePicker(
                               context: context,
-                              initialDate: DateTime.tryParse(date ?? '') ?? DateTime.now(),
+                              initialDate: DateTime.tryParse(date ?? '') ?? today,
+                              currentDate: today,
                               firstDate: DateTime(2024),
                               lastDate: DateTime(2030),
                             );
                             if (picked != null && mounted) {
                               setState(() {
-                                _dateFilter =
-                                    '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+                                _showAllDates = false;
+                                _dateFilter = picked.toIso8601String().split('T').first;
                               });
                             }
                           },
                         ),
-                        if (_dateFilter != null)
-                          IconButton(
-                            tooltip: isAdmin ? 'Kembali ke hari ini' : 'Reset tanggal',
-                            icon: const Icon(Icons.close, size: 18),
-                            onPressed: () => setState(() => _dateFilter = null),
+                        IconButton(
+                          tooltip: _showAllDates || _dateFilter != null
+                              ? 'Kembali ke hari ini'
+                              : 'Semua Tanggal',
+                          icon: Icon(
+                            _showAllDates || _dateFilter != null ? Icons.close : Icons.date_range_outlined,
+                            size: 18,
                           ),
+                          onPressed: () => setState(() {
+                            _showAllDates = !_showAllDates && _dateFilter == null;
+                            _dateFilter = null;
+                          }),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 10),
@@ -755,13 +770,15 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(16),
                       ),
-                      child: const Column(
+                      child: Column(
                         children: [
-                          Icon(Icons.route_outlined, size: 42, color: kSecondaryColor),
-                          SizedBox(height: 8),
+                          const Icon(Icons.route_outlined, size: 42, color: kSecondaryColor),
+                          const SizedBox(height: 8),
                           Text(
-                            'Belum ada jadwal kunjungan pada filter ini.',
-                            style: TextStyle(fontSize: 13, color: kSecondaryColor),
+                            noRoutesToday
+                                ? 'Belum ada jadwal rute hari ini.'
+                                : 'Belum ada jadwal kunjungan pada filter ini.',
+                            style: const TextStyle(fontSize: 13, color: kSecondaryColor),
                           ),
                         ],
                       ),

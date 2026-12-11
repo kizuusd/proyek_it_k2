@@ -133,6 +133,7 @@ function toMinutes(hhmm) {
 // 1. GET /api/routes
 // --------------------------------------------------------
 router.get('/', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   try {
     await ensureRouteSchema();
     const { sales_id, tanggal, status } = req.query;
@@ -151,6 +152,8 @@ router.get('/', async (req, res) => {
       const normalized = normalizeStatus(status);
       if (normalized === 'belum_dikunjungi') {
         conditions.push("sr.status IN ('belum_dikunjungi','dijadwalkan')");
+      } else if (normalized === 'dibatalkan') {
+        conditions.push("sr.status IN ('dibatalkan','dilewati')");
       } else {
         conditions.push('sr.status = ?');
         params.push(normalized);

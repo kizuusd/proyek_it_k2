@@ -26,6 +26,7 @@ import 'package:shop_app/services/monitoring_service.dart';
 import 'package:shop_app/services/route_service.dart';
 import 'package:shop_app/services/sales_position_service.dart';
 import 'package:shop_app/services/transaction_service.dart';
+import 'package:shop_app/services/wib_date.dart';
 
 class _TestSalesPositionService extends SalesPositionService {
   const _TestSalesPositionService();
@@ -739,25 +740,26 @@ void main() {
   });
 
   group('Doc 06 — Penjadwalan Rute Sales', () {
-    testWidgets('FR04 Admin defaults to today and can open a prior route', (tester) async {
-      final provider = AuthProvider();
-      final today = DateTime.now();
-      final yesterday = DateTime(today.year, today.month, today.day - 1);
-      await tester.runAsync(() async {
-        await provider.login('admin@majubersama.com', 'password123');
-        final route = RouteService.defaultRoutes().first;
-        route.tanggal = yesterday.toIso8601String().split('T').first;
-        await RouteService.saveCached([route]);
+    for (final role in ['admin', 'owner']) {
+      testWidgets('FR04 $role filters and reloads today and history', (tester) async {
+        final provider = AuthProvider();
+        final today = wibToday();
+        final yesterday = DateTime(today.year, today.month, today.day - 1);
+        final routes = RouteService.defaultRoutes();
+        routes.first.tanggal = yesterday.toIso8601String().split('T').first;
+        await tester.runAsync(() async {
+          expect(await provider.login('$role@majubersama.com', 'password123'), isTrue);
+          await RouteService.saveCached([routes.first]);
       });
 
-      await tester.pumpWidget(
-        ChangeNotifierProvider<AuthProvider>.value(
-          value: provider,
-          child: const MaterialApp(home: FR04PenjadwalanRuteScreen()),
-        ),
+      final screen = ChangeNotifierProvider<AuthProvider>.value(
+        value: provider,
+        child: const MaterialApp(home: FR04PenjadwalanRuteScreen()),
       );
+      await tester.pumpWidget(screen);
       await tester.pumpAndSettle();
-      expect(find.text('Belum ada jadwal kunjungan pada filter ini.'), findsOneWidget);
+      expect(find.text('Semua Sales'), findsOneWidget);
+      expect(find.text('Belum ada jadwal rute hari ini.'), findsOneWidget);
       await tester.tap(find.text('Hari Ini'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Switch to input'));
@@ -769,7 +771,41 @@ void main() {
       await tester.tap(find.byTooltip('Kembali ke hari ini'));
       await tester.pumpAndSettle();
       expect(find.text('Toko Sinar Makmur'), findsNothing);
-    });
+
+      await tester.runAsync(() => RouteService.saveCached(routes));
+      await tester.tap(find.byTooltip('Muat Ulang'));
+      await tester.pumpAndSettle();
+      expect(find.text('Warung Berkah Jaya'), findsOneWidget);
+      expect(find.text('Toko Sinar Makmur'), findsNothing);
+      await tester.tap(find.text('Semua Sales'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ahmad Hidayat').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Belum Dikunjungi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Minimarket Sumber Rejeki'), findsOneWidget);
+      expect(find.text('Warung Berkah Jaya'), findsNothing);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Selesai'));
+      await tester.pumpAndSettle();
+      expect(find.text('Belum ada jadwal kunjungan pada filter ini.'), findsOneWidget);
+
+      await tester.tap(find.text('Ahmad Hidayat'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Semua Sales').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Semua Tanggal'));
+      await tester.pumpAndSettle();
+      expect(find.text('Semua Tanggal'), findsOneWidget);
+      expect(find.text('Toko Sinar Makmur'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(() => RouteService.saveCached([routes.first]));
+      await tester.pumpWidget(screen);
+      await tester.pumpAndSettle();
+      expect(find.text('Hari Ini'), findsOneWidget);
+      expect(find.text('Belum ada jadwal rute hari ini.'), findsOneWidget);
+      });
+    }
 
     test('Detects schedule conflict and validates end time after start time', () async {
       final today = RouteService.todayYmd();
@@ -849,6 +885,53 @@ void main() {
   });
 
   group('Doc 07 — Pencatatan Pendapatan Sales', () {
+    test('WIB changes calendar date at 17:00 UTC', () {
+      expect(wibToday(DateTime.utc(2026, 12, 10, 16, 59)), DateTime(2026, 12, 10));
+      expect(wibToday(DateTime.utc(2026, 12, 10, 17)), DateTime(2026, 12, 11));
+    });
+
+    for (final role in ['admin', 'owner']) {
+      testWidgets('FR05 $role combines filters and reloads the selected period', (tester) async {
+        final provider = AuthProvider()..useMock = true;
+        await tester.runAsync(() async {
+          expect(await provider.login('$role@majubersama.com', 'password123'), isTrue);
+          await tester.pumpWidget(
+            ChangeNotifierProvider<AuthProvider>.value(
+              value: provider,
+              child: const MaterialApp(home: FR05PendapatanScreen()),
+            ),
+          );
+        });
+        await tester.pumpAndSettle();
+        expect(find.text('Rp0'), findsOneWidget);
+        expect(find.textContaining('Menunggu verifikasi: 1 catatan.'), findsOneWidget);
+        expect(find.text('Daftar Catatan Penjualan (1)'), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(ChoiceChip, '7 Hari Terakhir'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Semua Sales'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Muhammad Ulil Abshor').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(ChoiceChip, 'Menunggu'));
+        await tester.pumpAndSettle();
+        expect(find.text('Daftar Catatan Penjualan (1)'), findsOneWidget);
+        expect(find.text(TransactionService.formatRp(370000)), findsOneWidget);
+        expect(find.textContaining('Menunggu verifikasi: 1 catatan.'), findsOneWidget);
+        expect(find.textContaining('Toko Sinar Makmur'), findsNothing);
+
+        await tester.runAsync(() async {
+          await TransactionService.saveCached([]);
+          await tester.tap(find.byTooltip('Muat Ulang'));
+        });
+        await tester.pumpAndSettle();
+        expect(find.text('Rp0'), findsOneWidget);
+        expect(find.textContaining('Menunggu verifikasi: 0 catatan.'), findsOneWidget);
+        expect(find.text('Belum ada transaksi pada filter ini.'), findsOneWidget);
+        expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '7 Hari Terakhir')).selected, isTrue);
+      });
+    }
+
     test('Preserves historical price snapshot and blocks direct edit on approved transaction', () async {
       await InventoryService.saveCachedProducts([
         ProductItem(
@@ -922,6 +1005,21 @@ void main() {
 
       expect(find.text('Total Omzet Penjualan (Disetujui)'), findsOneWidget);
       expect(find.text('Catat Penjualan'), findsOneWidget);
+      expect(find.textContaining('Warung Berkah Jaya'), findsOneWidget);
+      expect(find.textContaining('Toko Sinar Makmur'), findsNothing);
+
+      final today = wibToday();
+      final yesterday = DateTime(today.year, today.month, today.day - 1);
+      await tester.tap(find.text(today.toIso8601String().split('T').first));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Switch to input'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), '${yesterday.month}/${yesterday.day}/${yesterday.year}');
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Toko Sinar Makmur'), findsOneWidget);
+      expect(find.textContaining('Warung Berkah Jaya'), findsNothing);
+      expect(find.textContaining('Menunggu verifikasi: 0 catatan.'), findsOneWidget);
     });
   });
 
