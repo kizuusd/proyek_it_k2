@@ -23,7 +23,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
   String _statusFilter = 'Semua'; // Semua, Menunggu, Disetujui, Ditolak
   int? _salesFilterId;
   int? _productFilterId;
-  String? _dateFilter;
+  String? _dateFilter = TransactionService.todayYmd();
   DateTimeRange? _selectedPeriod;
 
   @override
@@ -89,7 +89,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
           !t.items.any((it) => it.productId == _productFilterId)) {
         return false;
       }
-      if (_dateFilter != null && _dateFilter!.isNotEmpty && t.tanggal != _dateFilter) {
+      if (!isManager && _dateFilter != null && _dateFilter!.isNotEmpty && t.tanggal != _dateFilter) {
         return false;
       }
       return !isManager || ReportDateFilter.includes(t.tanggal, _selectedPeriod);
@@ -813,7 +813,14 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
                         icon: const Icon(Icons.calendar_today_outlined, size: 15),
-                        label: Text(_dateFilter ?? 'Tanggal', style: const TextStyle(fontSize: 11.5)),
+                        label: Text(
+                          _dateFilter == null
+                              ? 'Semua Tanggal'
+                              : (_dateFilter == TransactionService.todayYmd()
+                                  ? 'Hari Ini ($_dateFilter)'
+                                  : _dateFilter!),
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
                         onPressed: () async {
                           final picked = await showDatePicker(
                             context: context,
@@ -831,8 +838,14 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                       ),
                       if (!isManager && _dateFilter != null)
                         IconButton(
+                          tooltip: 'Tampilkan Semua Tanggal',
                           icon: const Icon(Icons.close, size: 18),
                           onPressed: () => setState(() => _dateFilter = null),
+                        )
+                      else if (!isManager)
+                        TextButton(
+                          onPressed: () => setState(() => _dateFilter = TransactionService.todayYmd()),
+                          child: const Text('Hari Ini', style: TextStyle(fontSize: 11.5)),
                         ),
                     ],
                   ),
