@@ -29,15 +29,10 @@ class FR06MonitoringPosisiScreen extends StatefulWidget {
 class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
     with WidgetsBindingObserver {
   static const _indonesia = LatLng(-2.5, 118);
-<<<<<<< HEAD
-  Duration _refreshInterval = const Duration(seconds: 15);
-  Duration _sharingInterval = const Duration(seconds: 30);
+  Duration _refreshInterval = const Duration(seconds: 10);
+  Duration _sharingInterval = const Duration(seconds: 15);
   late final String _intervalKey;
-  static const _options = [15, 30, 60, 120, 180];
-=======
-  static const _refreshInterval = Duration(seconds: 10);
-  static const _sharingInterval = Duration(seconds: 15);
->>>>>>> ff0f4245c0711a0a1e1fd3b8544011bebffe2502
+  static const _options = [10, 15, 30, 60, 120, 180];
   static const _mapBlue = Color(0xFF2465B3);
   static const _mapInk = Color(0xFF233547);
   static const _detailZoom = 16.0;

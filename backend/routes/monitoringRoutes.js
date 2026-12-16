@@ -66,7 +66,6 @@ async function requireLocationSession(req, res, next) {
   }
 }
 
-<<<<<<< HEAD
 const dailyLimit = 3600;
 
 async function dailyBreak(req, res) {
@@ -117,7 +116,6 @@ async function dailyBreak(req, res) {
 router.get('/break', requireLocationSession, dailyBreak);
 router.put('/break', requireLocationSession, dailyBreak);
 
-=======
 function buildTrackPoints(trackRows, attRow) {
   const points = [];
   if (attRow) {
@@ -177,7 +175,6 @@ function buildTrackPoints(trackRows, attRow) {
   return deduped;
 }
 
->>>>>>> ff0f4245c0711a0a1e1fd3b8544011bebffe2502
 router.get('/positions', requireLocationSession, async (req, res) => {
   const actor = req.locationActor;
   const isManager = isManagerRole(actor);
@@ -285,14 +282,10 @@ router.get('/positions', requireLocationSession, async (req, res) => {
       const latest = candidates[0];
       const track = buildTrackPoints(tracksBySales[sid] || [], attBySales[sid] || null);
       return {
-<<<<<<< HEAD
-        id: Number(row.id),
+        id: sid,
         break_seconds: row.break_seconds == null ? null : Number(row.break_seconds),
         off_route: latest?.source === 'gps' && offRoute(row.active_path, Number(latest.latitude),
           Number(latest.longitude), latest.accuracy),
-=======
-        id: sid,
->>>>>>> ff0f4245c0711a0a1e1fd3b8544011bebffe2502
         name: row.name,
         kode_sales: row.kode_sales,
         latitude: latest ? Number(latest.latitude) : null,

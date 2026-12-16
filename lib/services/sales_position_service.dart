@@ -49,12 +49,9 @@ class SalesPosition {
     this.recordedAt,
     this.source,
     this.attendance,
-<<<<<<< HEAD
     this.breakStarted,
     this.offRoute = false,
-=======
     this.track = const [],
->>>>>>> ff0f4245c0711a0a1e1fd3b8544011bebffe2502
   });
 
   factory SalesPosition.fromJson(Map<String, dynamic> json) {
@@ -138,7 +135,6 @@ class SalesPositionService {
     }).toList();
   }
 
-<<<<<<< HEAD
   Future<BreakStatus> dailyBreak({bool? active}) async {
     final headers = await _headers();
     final baseUrl = await AuthService.resolveBaseUrl();
@@ -152,7 +148,8 @@ class SalesPositionService {
     }
     final data = _decode(response, 200);
     return BreakStatus(data['remaining_seconds'] as int, data['active'] == true || data['overdue'] == true);
-=======
+  }
+
   Future<List<SalesTrackPoint>> loadTrack(int salesId, {String? date}) async {
     final headers = await _headers();
     final baseUrl = await AuthService.resolveBaseUrl();
@@ -171,7 +168,6 @@ class SalesPositionService {
     return (body['data'] as List? ?? const [])
         .map((row) => SalesTrackPoint.fromJson(row as Map<String, dynamic>))
         .toList();
->>>>>>> ff0f4245c0711a0a1e1fd3b8544011bebffe2502
   }
 
   Future<void> savePosition({
