@@ -613,8 +613,8 @@ void main() {
     // Pop-up tertutup dan data masuk ke tabel dengan status Menunggu
     expect(find.text('Ajukan Pengajuan Barang'), findsNothing);
     expect(find.text('Menunggu'), findsWidgets);
-    expect(tester.getTopLeft(find.text('Ajukan Barang')).dy,
-        lessThan(tester.getTopLeft(find.text('Profil Sales')).dy));
+    expect(tester.getBottomLeft(find.text('Profil Sales')).dy,
+        lessThan(tester.getTopLeft(find.text('Ajukan Barang')).dy));
     await tester.tap(find.byIcon(Icons.more_vert).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Koreksi Pengajuan'));

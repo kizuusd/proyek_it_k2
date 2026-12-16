@@ -1407,7 +1407,6 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (!isManager) _buildPengajuanTableCard(filteredRequests, false),
               _buildSalesProfileBanner(user, isManager),
               const SizedBox(height: 14),
               if (isManager) ...[
@@ -1419,7 +1418,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                 _buildManagerStatsCards(requests),
                 const SizedBox(height: 14),
               ],
-              if (isManager) _buildPengajuanTableCard(filteredRequests, true),
+              _buildPengajuanTableCard(filteredRequests, isManager),
             ],
           ),
         ),
