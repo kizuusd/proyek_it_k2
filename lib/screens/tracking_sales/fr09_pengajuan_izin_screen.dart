@@ -454,8 +454,8 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
         ? const Color(0xFF2E7D32)
         : (isRejected ? const Color(0xFFD32F2F) : const Color(0xFFFB8C00));
     final Color statusBgColor = isApproved
-        ? const Color(0xFFE8F5E9)
-        : (isRejected ? const Color(0xFFFFEBEE) : const Color(0xFFFFF3E0));
+        ? context.adaptiveColor(const Color(0xFFE8F5E9))
+        : (isRejected ? context.adaptiveColor(const Color(0xFFFFEBEE)) : context.adaptiveColor(const Color(0xFFFFF3E0)));
     final String statusText = isApproved
         ? 'Disetujui (Approved)'
         : (isRejected ? 'Ditolak (Rejected)' : 'Menunggu');
@@ -466,22 +466,22 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         titlePadding: const EdgeInsets.fromLTRB(20, 18, 12, 0),
         title: Row(
           children: [
-            Icon(statusIcon, color: statusColor, size: 24),
+            Icon(statusIcon, color: context.adaptiveColor(statusColor), size: 24),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 isApproved
                     ? 'Izin Sales Disetujui'
                     : (isRejected ? 'Izin Sales Ditolak' : 'Detail Pengajuan Izin'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
-                  color: kTextColor,
+                  color: context.inkColor,
                 ),
               ),
             ),
@@ -507,12 +507,12 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(statusIcon, size: 15, color: statusColor),
+                  Icon(statusIcon, size: 15, color: context.adaptiveColor(statusColor)),
                   const SizedBox(width: 6),
                   Text(
                     statusText,
                     style: TextStyle(
-                      color: statusColor,
+                      color: context.adaptiveColor(statusColor),
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                     ),
@@ -523,17 +523,17 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
             const SizedBox(height: 12),
             Text(
               'Nama Sales: ${izin.salesName}',
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: kTextColor),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: context.inkColor),
             ),
             const SizedBox(height: 4),
             Text(
               'Kategori: ${izin.alasan}',
-              style: const TextStyle(fontSize: 13, color: kTextColor),
+              style: TextStyle(fontSize: 13, color: context.inkColor),
             ),
             const SizedBox(height: 4),
             Text(
               'Tanggal: ${izin.tanggalMulai} - ${izin.tanggalSelesai} (${izin.durasiHari} Hari)',
-              style: const TextStyle(fontSize: 12.5, color: kSecondaryColor),
+              style: TextStyle(fontSize: 12.5, color: context.mutedColor),
             ),
             if (izin.catatanPersetujuan != null && izin.catatanPersetujuan!.isNotEmpty) ...[
               const SizedBox(height: 10),
@@ -546,7 +546,7 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                 ),
                 child: Text(
                   '${izin.catatanPersetujuan!} (Oleh: ${izin.diprosesOleh ?? '-'})',
-                  style: TextStyle(fontSize: 12, color: statusColor, fontWeight: FontWeight.w500),
+                  style: TextStyle(fontSize: 12, color: context.adaptiveColor(statusColor), fontWeight: FontWeight.w500),
                 ),
               ),
             ],
@@ -630,16 +630,16 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.cancel, color: Colors.redAccent),
-            SizedBox(width: 8),
+            const Icon(Icons.cancel, color: Colors.redAccent),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
                 'Tolak Pengajuan Izin',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kTextColor),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: context.inkColor),
               ),
             ),
           ],
@@ -650,7 +650,7 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
           children: [
             Text(
               'Apakah Anda yakin ingin menolak izin dari ${izin.salesName}?',
-              style: const TextStyle(fontSize: 14, color: kTextColor),
+              style: TextStyle(fontSize: 14, color: context.inkColor),
             ),
             const SizedBox(height: 14),
             TextField(
@@ -667,7 +667,7 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal', style: TextStyle(color: kSecondaryColor)),
+            child: Text('Batal', style: TextStyle(color: context.mutedColor)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -871,39 +871,39 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
         : (isAdmin ? 'Administrator' : 'Manajemen');
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F9),
+      backgroundColor: context.pageColor,
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: kTextColor),
+          icon: Icon(Icons.arrow_back_rounded, color: context.inkColor),
           tooltip: 'Kembali ke Dashboard',
           onPressed: _backToDashboard,
         ),
         title: Text(
           isManagement ? 'Daftar Izin Sales' : 'Pengajuan Izin Sales',
-          style: const TextStyle(color: kTextColor, fontWeight: FontWeight.bold),
+          style: TextStyle(color: context.inkColor, fontWeight: FontWeight.bold),
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         elevation: 0,
-        iconTheme: const IconThemeData(color: kTextColor),
+        iconTheme: IconThemeData(color: context.inkColor),
         actions: [
           IconButton(
             tooltip: 'Muat Ulang Data Izin',
             onPressed: _isLoading ? null : _loadDaftarIzin,
             icon: _isLoading
-                ? const SizedBox(
+                ? SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: kPrimaryColor),
+                    child: CircularProgressIndicator(strokeWidth: 2, color: context.actionColor),
                   )
-                : const Icon(Icons.refresh_rounded, color: kTextColor),
+                : Icon(Icons.refresh_rounded, color: context.inkColor),
           ),
         ],
         bottom: (!isManagement && _salesTabController != null)
             ? TabBar(
                 controller: _salesTabController,
                 indicatorColor: kPrimaryColor,
-                labelColor: kPrimaryColor,
-                unselectedLabelColor: kSecondaryColor,
+                labelColor: context.actionColor,
+                unselectedLabelColor: context.mutedColor,
                 tabs: const [
                   Tab(icon: Icon(Icons.edit_document), text: 'Formulir Izin'),
                   Tab(icon: Icon(Icons.history), text: 'Riwayat Saya'),
@@ -954,7 +954,7 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
           margin: const EdgeInsets.all(16),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.panelColor,
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
@@ -972,27 +972,27 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: kPrimaryLightColor,
+                      color: context.adaptiveColor(kPrimaryLightColor),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.assignment_turned_in, color: kPrimaryColor, size: 20),
+                    child: Icon(Icons.assignment_turned_in, color: context.actionColor, size: 20),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Pusat Verifikasi Izin Sales',
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
-                            color: kTextColor,
+                            color: context.inkColor,
                           ),
                         ),
                         Text(
                           'Hak Akses: $reviewerTitle • Penerimaan & Verifikasi Izin',
-                          style: const TextStyle(fontSize: 11, color: kSecondaryColor),
+                          style: TextStyle(fontSize: 11, color: context.mutedColor),
                         ),
                       ],
                     ),
@@ -1039,11 +1039,11 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                   selected: isSelected,
                   selectedColor: kPrimaryColor,
                   labelStyle: TextStyle(
-                    color: isSelected ? Colors.white : kTextColor,
+                    color: isSelected ? Colors.white : context.inkColor,
                     fontWeight: FontWeight.bold,
                     fontSize: 12,
                   ),
-                  backgroundColor: Colors.white,
+                  backgroundColor: context.panelColor,
                   onSelected: (val) {
                     setState(() => _filterStatus = tab);
                   },
@@ -1058,15 +1058,15 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
         // List Izin Absen dari Sales
         Expanded(
           child: filteredList.isEmpty
-              ? const Center(
+              ? Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.inbox_outlined, size: 48, color: kSecondaryColor),
-                      SizedBox(height: 10),
+                      Icon(Icons.inbox_outlined, size: 48, color: context.mutedColor),
+                      const SizedBox(height: 10),
                       Text(
                         'Tidak ada data izin sales pada kategori ini.',
-                        style: TextStyle(color: kSecondaryColor, fontSize: 13),
+                        style: TextStyle(color: context.mutedColor, fontSize: 13),
                       ),
                     ],
                   ),
@@ -1142,19 +1142,19 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
     switch (item.status) {
       case StatusIzin.pending:
         statusColor = const Color(0xFFFB8C00);
-        statusBgColor = const Color(0xFFFFF3E0);
+        statusBgColor = context.adaptiveColor(const Color(0xFFFFF3E0));
         statusText = 'Menunggu';
         statusIcon = Icons.hourglass_top;
         break;
       case StatusIzin.approved:
         statusColor = const Color(0xFF2E7D32);
-        statusBgColor = const Color(0xFFE8F5E9);
+        statusBgColor = context.adaptiveColor(const Color(0xFFE8F5E9));
         statusText = 'Disetujui (Approved)';
         statusIcon = Icons.check_circle;
         break;
       case StatusIzin.rejected:
         statusColor = const Color(0xFFD32F2F);
-        statusBgColor = const Color(0xFFFFEBEE);
+        statusBgColor = context.adaptiveColor(const Color(0xFFFFEBEE));
         statusText = 'Ditolak (Rejected)';
         statusIcon = Icons.cancel;
         break;
@@ -1163,7 +1163,7 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.panelColor,
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
@@ -1186,8 +1186,8 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                   photoUrl: resolvedPhotoUrl,
                   name: item.salesName,
                   radius: 20,
-                  backgroundColor: kPrimaryLightColor,
-                  textColor: kPrimaryColor,
+                  backgroundColor: context.adaptiveColor(kPrimaryLightColor),
+                  textColor: context.actionColor,
                   fontSize: 15,
                 ),
                 const SizedBox(width: 12),
@@ -1197,16 +1197,16 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                     children: [
                       Text(
                         item.salesName,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
-                          color: kTextColor,
+                          color: context.inkColor,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         'ID: ${item.id} • ${item.tanggalPengajuan}',
-                        style: const TextStyle(fontSize: 11, color: kSecondaryColor),
+                        style: TextStyle(fontSize: 11, color: context.mutedColor),
                       ),
                     ],
                   ),
@@ -1221,12 +1221,12 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(statusIcon, size: 14, color: statusColor),
+                      Icon(statusIcon, size: 14, color: context.adaptiveColor(statusColor)),
                       const SizedBox(width: 4),
                       Text(
                         statusText,
                         style: TextStyle(
-                          color: statusColor,
+                          color: context.adaptiveColor(statusColor),
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
                         ),
@@ -1249,20 +1249,20 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
+                    color: context.adaptiveColor(const Color(0xFFF1F5F9)),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.category_outlined, size: 14, color: kPrimaryColor),
+                      Icon(Icons.category_outlined, size: 14, color: context.actionColor),
                       const SizedBox(width: 6),
                       Text(
                         item.alasan,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: kTextColor,
+                          color: context.inkColor,
                         ),
                       ),
                     ],
@@ -1271,17 +1271,17 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
+                    color: context.adaptiveColor(const Color(0xFFF1F5F9)),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.date_range, size: 14, color: kPrimaryColor),
+                      Icon(Icons.date_range, size: 14, color: context.actionColor),
                       const SizedBox(width: 6),
                       Text(
                         '${item.tanggalMulai} - ${item.tanggalSelesai} (${item.durasiHari} Hari)',
-                        style: const TextStyle(fontSize: 12, color: kTextColor),
+                        style: TextStyle(fontSize: 12, color: context.inkColor),
                       ),
                     ],
                   ),
@@ -1296,13 +1296,13 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: context.adaptiveColor(const Color(0xFFF8FAFC)),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: Colors.grey.shade200),
               ),
               child: Text(
                 item.deskripsi,
-                style: const TextStyle(fontSize: 13, color: kTextColor, height: 1.4),
+                style: TextStyle(fontSize: 13, color: context.inkColor, height: 1.4),
               ),
             ),
 
@@ -1319,14 +1319,14 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(statusIcon, size: 16, color: statusColor),
+                    Icon(statusIcon, size: 16, color: context.adaptiveColor(statusColor)),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         '${item.catatanPersetujuan!} (Oleh: ${item.diprosesOleh ?? reviewerTitle})',
                         style: TextStyle(
                           fontSize: 12,
-                          color: statusColor,
+                          color: context.adaptiveColor(statusColor),
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -1350,7 +1350,7 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                         height: 42,
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFFD32F2F),
+                            foregroundColor: context.adaptiveColor(const Color(0xFFD32F2F)),
                             side: const BorderSide(color: Color(0xFFD32F2F), width: 1.5),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
@@ -1398,7 +1398,7 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
-                    style: TextButton.styleFrom(foregroundColor: kPrimaryColor),
+                    style: TextButton.styleFrom(foregroundColor: context.actionColor),
                     onPressed: () => _revisiIzin(item),
                     icon: const Icon(Icons.restart_alt, size: 16),
                     label: const Text('Revisi / Ubah Keputusan', style: TextStyle(fontSize: 12)),
@@ -1411,20 +1411,20 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFFBEB),
+                  color: context.adaptiveColor(const Color(0xFFFFFBEB)),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFFDE68A)),
+                  border: Border.all(color: context.adaptiveColor(const Color(0xFFFDE68A))),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.info_outline_rounded, size: 15, color: Color(0xFFB45309)),
-                    SizedBox(width: 8),
+                    Icon(Icons.info_outline_rounded, size: 15, color: context.adaptiveColor(const Color(0xFFB45309))),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Menunggu penerimaan / verifikasi dari Admin atau Owner.',
                         style: TextStyle(
                           fontSize: 11.5,
-                          color: Color(0xFFB45309),
+                          color: context.adaptiveColor(const Color(0xFFB45309)),
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -1508,7 +1508,7 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                             ),
                             Text(
                               salesEmail,
-                              style: const TextStyle(fontSize: 11, color: kSecondaryColor),
+                              style: TextStyle(fontSize: 11, color: context.mutedColor),
                             ),
                           ],
                         ),
@@ -1516,16 +1516,16 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: context.panelColor,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(color: Colors.teal.shade200),
                         ),
                         child: Text(
                           '$_calculatedDurationDays Hari',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF00796B),
+                            color: context.adaptiveColor(const Color(0xFF00796B)),
                           ),
                         ),
                       ),
@@ -1539,7 +1539,7 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                 DropdownButtonFormField<String>(
                   decoration: InputDecoration(
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: context.panelColor,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   ),
@@ -1571,8 +1571,8 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                             onTap: () => _pickDate(isStart: true),
                             decoration: InputDecoration(
                               filled: true,
-                              fillColor: Colors.white,
-                              prefixIcon: const Icon(Icons.calendar_today, size: 18, color: kPrimaryColor),
+                              fillColor: context.panelColor,
+                              prefixIcon: Icon(Icons.calendar_today, size: 18, color: context.actionColor),
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                             ),
@@ -1587,8 +1587,8 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                             onTap: () => _pickDate(isStart: false),
                             decoration: InputDecoration(
                               filled: true,
-                              fillColor: Colors.white,
-                              prefixIcon: const Icon(Icons.event, size: 18, color: kPrimaryColor),
+                              fillColor: context.panelColor,
+                              prefixIcon: Icon(Icons.event, size: 18, color: context.actionColor),
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                             ),
@@ -1612,8 +1612,8 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                                 onTap: () => _pickDate(isStart: true),
                                 decoration: InputDecoration(
                                   filled: true,
-                                  fillColor: Colors.white,
-                                  prefixIcon: const Icon(Icons.calendar_today, size: 17, color: kPrimaryColor),
+                                  fillColor: context.panelColor,
+                                  prefixIcon: Icon(Icons.calendar_today, size: 17, color: context.actionColor),
                                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                                   contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                                 ),
@@ -1636,8 +1636,8 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                                 onTap: () => _pickDate(isStart: false),
                                 decoration: InputDecoration(
                                   filled: true,
-                                  fillColor: Colors.white,
-                                  prefixIcon: const Icon(Icons.event, size: 17, color: kPrimaryColor),
+                                  fillColor: context.panelColor,
+                                  prefixIcon: Icon(Icons.event, size: 17, color: context.actionColor),
                                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                                   contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                                 ),
@@ -1659,7 +1659,7 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                   maxLines: 4,
                   decoration: InputDecoration(
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: context.panelColor,
                     hintText: 'Tuliskan alasan lengkap ketidakhadiran Anda...',
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     contentPadding: const EdgeInsets.all(14),
@@ -1720,11 +1720,11 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                       selected: isSelected,
                       selectedColor: const Color(0xFF047857),
                       labelStyle: TextStyle(
-                        color: isSelected ? Colors.white : kTextColor,
+                        color: isSelected ? Colors.white : context.inkColor,
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
                       ),
-                      backgroundColor: Colors.white,
+                      backgroundColor: context.panelColor,
                       onSelected: (_) {
                         setState(() => _salesHistoryFilter = tab);
                       },
@@ -1751,15 +1751,15 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                   }).toList();
 
                   if (filteredSalesHistory.isEmpty) {
-                    return const Center(
+                    return Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.history_edu_outlined, size: 48, color: kSecondaryColor),
-                          SizedBox(height: 10),
+                          Icon(Icons.history_edu_outlined, size: 48, color: context.mutedColor),
+                          const SizedBox(height: 10),
                           Text(
                             'Belum ada data pengajuan izin pada kategori ini.',
-                            style: TextStyle(color: kSecondaryColor, fontSize: 13),
+                            style: TextStyle(color: context.mutedColor, fontSize: 13),
                           ),
                         ],
                       ),

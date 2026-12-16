@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import '../../constants.dart';
@@ -67,7 +67,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Batal', style: TextStyle(color: kSecondaryColor)),
+            child: Text('Batal', style: TextStyle(color: context.mutedColor)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -95,17 +95,17 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
 
     // 1. Cek Sesi: Tampilkan indikator saat sistem sedang memvalidasi sesi
     if (authProvider.isLoading) {
-      return const Scaffold(
-        backgroundColor: Color(0xFFF5F6F9),
+      return Scaffold(
+        backgroundColor: context.pageColor,
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              CircularProgressIndicator(color: kPrimaryColor),
-              SizedBox(height: 16),
+              CircularProgressIndicator(color: context.actionColor),
+              const SizedBox(height: 16),
               Text(
                 'Memverifikasi sesi login...',
-                style: TextStyle(color: kSecondaryColor, fontSize: 14),
+                style: TextStyle(color: context.mutedColor, fontSize: 14),
               ),
             ],
           ),
@@ -125,7 +125,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       }
 
       return Scaffold(
-        backgroundColor: const Color(0xFFF5F6F9),
+        backgroundColor: context.pageColor,
         body: SafeArea(
           child: Center(
             child: Padding(
@@ -146,19 +146,19 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  const Text(
+                  Text(
                     'Akses Dashboard Dibatasi',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      color: kTextColor,
+                      color: context.inkColor,
                     ),
                   ),
                   const SizedBox(height: 10),
-                  const Text(
+                  Text(
                     'Anda belum masuk ke sistem. Silakan login terlebih dahulu untuk mengakses menu dashboard dan data operasional CV Maju Bersama.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14, color: kSecondaryColor),
+                    style: TextStyle(fontSize: 14, color: context.mutedColor),
                   ),
                   const SizedBox(height: 24),
                   SizedBox(
@@ -215,7 +215,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     if (user?.isSuperAdmin == true) {
       roleBadgeColor = const Color(0xFF581C87);
       rolePrimaryColor = const Color(0xFF6B21A8);
-      roleLightColor = const Color(0xFFF3E8FF);
+      roleLightColor = context.adaptiveColor(const Color(0xFFF3E8FF));
       roleGradient = const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
@@ -224,7 +224,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     } else if (user?.isAdmin == true) {
       roleBadgeColor = Colors.blue.shade800;
       rolePrimaryColor = const Color(0xFF1D4ED8);
-      roleLightColor = const Color(0xFFEFF6FF);
+      roleLightColor = context.adaptiveColor(const Color(0xFFEFF6FF));
       roleGradient = const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
@@ -233,7 +233,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     } else {
       roleBadgeColor = const Color(0xFF065F46);
       rolePrimaryColor = const Color(0xFF047857);
-      roleLightColor = const Color(0xFFECFDF5);
+      roleLightColor = context.adaptiveColor(const Color(0xFFECFDF5));
       roleGradient = const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
@@ -243,20 +243,20 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
 
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: const Color(0xFFF5F6F9),
+      backgroundColor: context.pageColor,
       // 3. Sidebar Menu (Drawer) yang memuat seluruh menu utama aplikasi
       drawer: const AppDrawer(currentRoute: 'dashboard'),
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.menu_rounded, color: kTextColor),
+          icon: Icon(Icons.menu_rounded, color: context.inkColor),
           tooltip: 'Menu',
           onPressed: () => _scaffoldKey.currentState?.openDrawer(),
         ),
         title: Text(
           user?.isSuperAdmin == true ? 'Dashboard Owner' : 'Dashboard $userRole',
-          style: const TextStyle(color: kTextColor, fontWeight: FontWeight.bold),
+          style: TextStyle(color: context.inkColor, fontWeight: FontWeight.bold),
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         elevation: 0,
         centerTitle: false,
         actions: [
@@ -307,15 +307,15 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         // Avatar (Sesuai Foto Profil Login Gmail / Akun)
                         Container(
                           padding: const EdgeInsets.all(2),
-                          decoration: const BoxDecoration(
-                            color: Colors.white,
+                          decoration: BoxDecoration(
+                            color: context.panelColor,
                             shape: BoxShape.circle,
                           ),
                           child: UserAvatar(
                             photoUrl: user?.photoUrl,
                             name: userName,
                             radius: 30,
-                            backgroundColor: Colors.white,
+                            backgroundColor: context.panelColor,
                             textColor: rolePrimaryColor,
                           ),
                         ),
@@ -412,14 +412,14 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Tautkan Akun Google Anda',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: kTextColor),
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: context.inkColor),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               'Masuk cepat di lapangan tanpa perlu ketik kata sandi.',
-                              style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
+                              style: TextStyle(fontSize: 11, color: context.adaptiveColor(Colors.grey.shade700)),
                             ),
                           ],
                         ),
@@ -448,14 +448,14 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 const SizedBox(height: 8),
               ],
 
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20.0),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20.0),
                 child: Text(
                   'Ringkasan Kinerja Hari Ini',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: kTextColor,
+                    color: context.inkColor,
                   ),
                 ),
               ),
@@ -547,14 +547,14 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               const SizedBox(height: 22),
 
               // Bagian Akses Cepat Modul Utama
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20.0),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20.0),
                 child: Text(
                   'Akses Cepat',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: kTextColor,
+                    color: context.inkColor,
                   ),
                 ),
               ),
@@ -624,7 +624,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 margin: const EdgeInsets.symmetric(horizontal: 16),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: context.panelColor,
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
@@ -641,22 +641,22 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       children: [
                         Icon(Icons.info_outline, size: 20, color: Colors.blue.shade700),
                         const SizedBox(width: 8),
-                        const Text(
+                        Text(
                           'Info Operasional CV Maju Bersama',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
-                            color: kTextColor,
+                            color: context.inkColor,
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'â€¢ Pastikan selalu mencatat absensi dan update titik rute kunjungan toko harian.\n'
                       'â€¢ Menu lengkap seluruh fitur aplikasi dapat diakses kapan saja melalui Sidebar Menu.\n'
                       'â€¢ Untuk bantuan teknis hubungi bagian Administrator.',
-                      style: TextStyle(fontSize: 12, color: kSecondaryColor, height: 1.5),
+                      style: TextStyle(fontSize: 12, color: context.mutedColor, height: 1.5),
                     ),
                   ],
                 ),
@@ -682,7 +682,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.panelColor,
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
@@ -707,7 +707,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   child: Icon(icon, color: iconColor, size: 18),
                 ),
                 const Spacer(),
-                const Icon(Icons.arrow_forward_ios, size: 12, color: kSecondaryColor),
+                Icon(Icons.arrow_forward_ios, size: 12, color: context.mutedColor),
               ],
             ),
             Column(
@@ -717,10 +717,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
-                    color: kTextColor,
+                    color: context.inkColor,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -728,9 +728,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: kSecondaryColor,
+                    color: context.mutedColor,
                   ),
                 ),
               ],
@@ -755,7 +755,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 12),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.panelColor,
             borderRadius: BorderRadius.circular(12),
             boxShadow: [
               BoxShadow(
@@ -784,10 +784,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   child: Text(
                     label,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
-                      color: kTextColor,
+                      color: context.inkColor,
                     ),
                   ),
                 ),

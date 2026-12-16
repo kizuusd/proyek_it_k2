@@ -96,6 +96,7 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
     final startCtrl = TextEditingController(text: editing?.waktuMulai ?? '09:00');
     final endCtrl = TextEditingController(text: editing?.waktuSelesai ?? '10:00');
     final tujuanCtrl = TextEditingController(text: editing?.namaTujuan ?? '');
+    final jalurCtrl = TextEditingController(text: editing?.jalur ?? '');
     final alamatCtrl = TextEditingController(text: editing?.alamatTujuan ?? '');
     final urutanCtrl = TextEditingController(text: (editing?.urutan ?? 1).toString());
     final catatanCtrl = TextEditingController(text: editing?.catatan ?? '');
@@ -106,16 +107,16 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (dialogCtx, setDialogState) => AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: context.panelColor,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           title: Row(
             children: [
-              const Icon(Icons.alt_route_rounded, color: kPrimaryColor),
+              Icon(Icons.alt_route_rounded, color: context.actionColor),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   editing == null ? 'Buat Jadwal Kunjungan' : 'Edit Jadwal Kunjungan',
-                  style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold, color: kTextColor),
+                  style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold, color: context.inkColor),
                 ),
               ),
             ],
@@ -253,6 +254,31 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                     ),
                     const SizedBox(height: 10),
                     TextFormField(
+                      controller: jalurCtrl,
+                      minLines: 2,
+                      maxLines: 5,
+                      decoration: const InputDecoration(
+                        labelText: 'Jalur GPS (opsional)',
+                        hintText: '-7.250, 112.750\n-7.260, 112.755',
+                        helperText: 'Isi titik awal hingga tujuan, satu lintang, bujur per baris. Peringatan aktif di luar 500 m dari jalur.',
+                        helperMaxLines: 3,
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) return null;
+                        final lines = value.trim().split('\n');
+                        if (lines.length < 2 || lines.length > 100) return 'Masukkan 2 sampai 100 titik';
+                        for (final line in lines) {
+                          final pair = line.split(',').map(double.tryParse).toList();
+                          if (pair.length != 2 || !((pair.first?.abs() ?? 91) <= 90 && (pair.last?.abs() ?? 181) <= 180)) {
+                            return 'Gunakan format lintang, bujur pada setiap baris';
+                          }
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
                       controller: catatanCtrl,
                       maxLines: 2,
                       decoration: InputDecoration(
@@ -308,6 +334,7 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                             waktuSelesai: endCtrl.text.trim(),
                             namaTujuan: tujuanCtrl.text.trim(),
                             alamatTujuan: alamatCtrl.text.trim(),
+                            jalur: jalurCtrl.text.trim(),
                             urutan: int.tryParse(urutanCtrl.text.trim()) ?? 1,
                             catatan: catatanCtrl.text.trim(),
                           );
@@ -323,6 +350,7 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                             waktuSelesai: endCtrl.text.trim(),
                             namaTujuan: tujuanCtrl.text.trim(),
                             alamatTujuan: alamatCtrl.text.trim(),
+                            jalur: jalurCtrl.text.trim(),
                             urutan: int.tryParse(urutanCtrl.text.trim()) ?? 1,
                             catatan: catatanCtrl.text.trim(),
                             status: editing.status,
@@ -381,7 +409,7 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (dialogCtx, setDialogState) => AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: context.panelColor,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           title: const Text('Batalkan Jadwal Kunjungan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           content: Form(
@@ -481,7 +509,7 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
         children: [
           const StreetMapLayer(),
           MarkerLayer(markers: [Marker(point: point,
-            child: const Icon(Icons.location_on, color: kPrimaryColor))]),
+            child: Icon(Icons.location_on, color: context.actionColor))]),
           const OpenStreetMapAttribution(),
         ],
       )),
@@ -520,11 +548,11 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (dialogCtx, setDialogState) => AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: context.panelColor,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           title: Text(
             'Update Kunjungan: ${item.namaTujuan}',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kTextColor),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.inkColor),
           ),
           scrollable: true,
           content: Column(
@@ -653,22 +681,22 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
     final noRoutesToday = date == todayYmd && !_routes.any((r) => r.tanggal == date);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F9),
+      backgroundColor: context.pageColor,
       appBar: AppBar(
-        title: const Text('Penjadwalan Rute', style: TextStyle(color: kTextColor, fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.white,
+        title: Text('Penjadwalan Rute', style: TextStyle(color: context.inkColor, fontWeight: FontWeight.bold)),
+        backgroundColor: context.panelColor,
         elevation: 0,
-        iconTheme: const IconThemeData(color: kTextColor),
+        iconTheme: IconThemeData(color: context.inkColor),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: kPrimaryColor),
+            icon: Icon(Icons.refresh_rounded, color: context.actionColor),
             tooltip: 'Muat Ulang',
             onPressed: _isLoading ? null : _loadData,
           ),
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: kPrimaryColor))
+          ? Center(child: CircularProgressIndicator(color: context.actionColor))
           : RefreshIndicator(
               onRefresh: _loadData,
               child: ListView(
@@ -684,7 +712,7 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                             decoration: InputDecoration(
                               labelText: 'Filter Sales',
                               filled: true,
-                              fillColor: Colors.white,
+                              fillColor: context.panelColor,
                               contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                             ),
@@ -703,7 +731,7 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                         const SizedBox(width: 8),
                         OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            backgroundColor: Colors.white,
+                            backgroundColor: context.panelColor,
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                           ),
@@ -767,18 +795,18 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(vertical: 40),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: context.panelColor,
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Column(
                         children: [
-                          const Icon(Icons.route_outlined, size: 42, color: kSecondaryColor),
+                          Icon(Icons.route_outlined, size: 42, color: context.mutedColor),
                           const SizedBox(height: 8),
                           Text(
                             noRoutesToday
                                 ? 'Belum ada jadwal rute hari ini.'
                                 : 'Belum ada jadwal kunjungan pada filter ini.',
-                            style: const TextStyle(fontSize: 13, color: kSecondaryColor),
+                            style: TextStyle(fontSize: 13, color: context.mutedColor),
                           ),
                         ],
                       ),
@@ -818,7 +846,7 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                   backgroundColor: kPrimaryColor.withValues(alpha: 0.12),
                   child: Text(
                     '#${item.urutan}',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: kPrimaryColor),
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: context.actionColor),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -828,17 +856,17 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                     children: [
                       Text(
                         item.namaTujuan,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: kTextColor),
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: context.inkColor),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         '${item.tanggal} • ${item.waktuMulai} - ${item.waktuSelesai} WIB',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: kPrimaryColor),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.actionColor),
                       ),
                       if (isManager)
                         Text(
                           'Sales: ${item.salesName}',
-                          style: const TextStyle(fontSize: 12, color: kSecondaryColor),
+                          style: TextStyle(fontSize: 12, color: context.mutedColor),
                         ),
                     ],
                   ),
@@ -859,16 +887,16 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
             const SizedBox(height: 8),
             Row(
               children: [
-                const Icon(Icons.location_on_outlined, size: 16, color: kSecondaryColor),
+                Icon(Icons.location_on_outlined, size: 16, color: context.mutedColor),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text(item.alamatTujuan, style: const TextStyle(fontSize: 12.5, color: kTextColor)),
+                  child: Text(item.alamatTujuan, style: TextStyle(fontSize: 12.5, color: context.inkColor)),
                 ),
               ],
             ),
             if (item.catatan.isNotEmpty) ...[
               const SizedBox(height: 6),
-              Text('Instruksi: ${item.catatan}', style: const TextStyle(fontSize: 12, color: kSecondaryColor)),
+              Text('Instruksi: ${item.catatan}', style: TextStyle(fontSize: 12, color: context.mutedColor)),
             ],
             if (item.catatanHasil.isNotEmpty) ...[
               const SizedBox(height: 6),
@@ -876,12 +904,12 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF0FDF4),
+                  color: context.adaptiveColor(const Color(0xFFF0FDF4)),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   'Hasil Kunjungan: ${item.catatanHasil}',
-                  style: const TextStyle(fontSize: 12, color: Color(0xFF166534)),
+                  style: TextStyle(fontSize: 12, color: context.adaptiveColor(const Color(0xFF166534))),
                 ),
               ),
             ],

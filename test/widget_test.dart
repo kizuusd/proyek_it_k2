@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shop_app/main.dart';
+import 'package:shop_app/theme.dart';
+import 'package:shop_app/widgets/attendance_break.dart';
+import 'package:shop_app/services/sales_position_service.dart';
 import 'package:shop_app/providers/auth_provider.dart';
 import 'package:shop_app/routes.dart';
 import 'package:shop_app/screens/tracking_sales/fr02_master_barang_screen.dart';
@@ -16,11 +19,49 @@ import 'package:shop_app/screens/tracking_sales/fr12_register_screen.dart';
 import 'package:shop_app/screens/tracking_sales/home_dashboard_screen.dart';
 import 'package:shop_app/services/inventory_service.dart';
 
+class _BreakService extends SalesPositionService {
+  @override
+  Future<BreakStatus> dailyBreak({bool? active}) async =>
+      BreakStatus(active == false ? 2400 : 3600, active == true);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets('Break timer follows check-in, remaining balance and checkout', (tester) async {
+    Widget screen(bool entered, bool left) => MaterialApp(
+      theme: AppTheme.darkTheme,
+      home: Scaffold(body: AttendanceBreak(checkedIn: entered, checkedOut: left,
+        busy: false, service: _BreakService())),
+    );
+    await tester.pumpWidget(screen(false, false));
+    expect(find.text('Mulai istirahat'), findsNothing);
+    await tester.pumpWidget(screen(true, false));
+    await tester.pumpAndSettle();
+    expect(find.text('Sisa waktu 60:00'), findsOneWidget);
+    await tester.tap(find.text('Mulai istirahat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Akhiri istirahat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sisa waktu 40:00'), findsOneWidget);
+    await tester.pumpWidget(screen(true, true));
+    expect(find.text('Mulai istirahat'), findsNothing);
+  });
+
+  testWidgets('Dark mode persists and applies to the application', (tester) async {
+    addTearDown(() => AppTheme.mode.value = ThemeMode.light);
+    await AppTheme.setDark(true);
+    AppTheme.mode.value = ThemeMode.light;
+    await AppTheme.restore();
+    await tester.pumpWidget(ChangeNotifierProvider(
+      create: (_) => AuthProvider(), child: const MyApp(),
+    ));
+    await tester.pumpAndSettle();
+    expect(Theme.of(tester.element(find.byType(Scaffold).first)).brightness, Brightness.dark);
   });
 
   testWidgets('App renders login screen without debug chips and with Google login',
@@ -567,6 +608,14 @@ void main() {
     // Pop-up tertutup dan data masuk ke tabel dengan status Menunggu
     expect(find.text('Ajukan Pengajuan Barang'), findsNothing);
     expect(find.text('Menunggu'), findsWidgets);
+    expect(tester.getTopLeft(find.text('Ajukan Barang')).dy,
+        lessThan(tester.getTopLeft(find.text('Profil Sales')).dy));
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Koreksi Pengajuan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kirim Koreksi'), findsOneWidget);
+    expect(tester.widget<TextFormField>(find.byType(TextFormField).first).controller!.text, '5');
   });
 
   testWidgets('FR02 & FR10 Sales, Admin, and Owner can add products and approve sales stock requests',
@@ -627,8 +676,12 @@ void main() {
       find.byType(TextFormField).at(3),
       '50',
     );
+    expect(find.text('Modal barang per unit (Rp)'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).at(4), '9500');
     await tester.tap(find.text('Simpan Produk'));
     await tester.pumpAndSettle();
+    final saved = await InventoryService.loadCachedProducts();
+    expect(saved.firstWhere((p) => p.namaBarang == 'Plastik PP 25x35').hargaBeli, 9500);
 
     expect(find.text('Simpan Produk'), findsNothing);
     expect(find.text('Plastik PP 25x35'), findsWidgets);

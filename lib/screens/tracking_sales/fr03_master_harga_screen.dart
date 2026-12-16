@@ -83,9 +83,9 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
   }
 
   Color _roleLightColor(UserModel? user) {
-    if (user?.isSuperAdmin == true) return const Color(0xFFF3E8FF);
-    if (user?.isAdmin == true) return const Color(0xFFEFF6FF);
-    return const Color(0xFFECFDF5);
+    if (user?.isSuperAdmin == true) return context.adaptiveColor(const Color(0xFFF3E8FF));
+    if (user?.isAdmin == true) return context.adaptiveColor(const Color(0xFFEFF6FF));
+    return context.adaptiveColor(const Color(0xFFECFDF5));
   }
 
   LinearGradient _roleGradient(UserModel? user) {
@@ -122,20 +122,20 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         titlePadding: const EdgeInsets.fromLTRB(20, 18, 12, 0),
         title: Row(
           children: [
-            Icon(Icons.badge_outlined, color: roleColor),
+            Icon(Icons.badge_outlined, color: context.adaptiveColor(roleColor)),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 profileLabel,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16.5,
                   fontWeight: FontWeight.bold,
-                  color: kTextColor,
+                  color: context.inkColor,
                 ),
               ),
             ),
@@ -154,7 +154,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: roleColor, width: 2),
+                border: Border.all(color: context.adaptiveColor(roleColor), width: 2),
               ),
               child: UserAvatar(
                 photoUrl: user?.photoUrl,
@@ -166,7 +166,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
             Text(
               userName,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: kTextColor),
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: context.inkColor),
             ),
             const SizedBox(height: 4),
             Container(
@@ -178,7 +178,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
               ),
               child: Text(
                 roleTitle,
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: roleColor),
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: context.adaptiveColor(roleColor)),
               ),
             ),
             const SizedBox(height: 16),
@@ -207,22 +207,22 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: context.adaptiveColor(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: const Color(0xFF64748B)),
+          Icon(icon, size: 18, color: context.adaptiveColor(const Color(0xFF64748B))),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                Text(label, style: TextStyle(fontSize: 10.5, color: context.adaptiveColor(const Color(0xFF64748B)))),
                 Text(
                   value,
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: kTextColor),
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: context.inkColor),
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
@@ -250,6 +250,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
     final roleColor = _rolePrimaryColor(currentUser);
     final formKey = GlobalKey<FormState>();
     final hargaController = TextEditingController(text: item.harga.toString());
+    final costController = TextEditingController();
     final catatanController = TextEditingController();
     DateTime startedAt = DateTime.now();
     DateTime? endedAt;
@@ -271,7 +272,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
             }
 
             return AlertDialog(
-              backgroundColor: Colors.white,
+              backgroundColor: context.panelColor,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
               titlePadding: const EdgeInsets.fromLTRB(20, 18, 16, 0),
               title: Row(
@@ -282,13 +283,13 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                       color: roleColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(Icons.price_change_rounded, color: roleColor, size: 22),
+                    child: Icon(Icons.price_change_rounded, color: context.adaptiveColor(roleColor), size: 22),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Ubah Harga Barang',
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: kTextColor),
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: context.inkColor),
                     ),
                   ),
                   IconButton(
@@ -313,9 +314,9 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
+                            color: context.adaptiveColor(const Color(0xFFF8FAFC)),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                           ),
                           child: Row(
                             children: [
@@ -334,30 +335,30 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFE2E8F0),
+                                        color: context.adaptiveColor(const Color(0xFFE2E8F0)),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
                                         item.kodeBarang,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 10,
                                           fontWeight: FontWeight.bold,
-                                          color: Color(0xFF334155),
+                                          color: context.adaptiveColor(const Color(0xFF334155)),
                                         ),
                                       ),
                                     ),
                                     const SizedBox(height: 3),
                                     Text(
                                       item.namaBarang,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 14,
                                         fontWeight: FontWeight.bold,
-                                        color: kTextColor,
+                                        color: context.inkColor,
                                       ),
                                     ),
                                     Text(
                                       '${item.kategori} · Stok Gudang: ${item.stokGudang} ${item.satuan}',
-                                      style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                      style: TextStyle(fontSize: 11, color: context.adaptiveColor(const Color(0xFF64748B))),
                                     ),
                                   ],
                                 ),
@@ -372,25 +373,25 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Expanded(
+                            Expanded(
                               child: Text(
                                 'Harga Jual Saat Ini:',
-                                style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                                style: TextStyle(fontSize: 12.5, color: context.adaptiveColor(const Color(0xFF64748B))),
                               ),
                             ),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF1F5F9),
+                                color: context.adaptiveColor(const Color(0xFFF1F5F9)),
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                                border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                               ),
                               child: Text(
                                 '${item.formattedHarga} / ${item.satuan}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.bold,
-                                  color: Color(0xFF0F172A),
+                                  color: context.adaptiveColor(const Color(0xFF0F172A)),
                                 ),
                               ),
                             ),
@@ -400,9 +401,9 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                         const SizedBox(height: 14),
 
                         // Input Harga Baru
-                        const Text(
+                        Text(
                           'Harga Jual Baru (Rp)*',
-                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: kTextColor),
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: context.inkColor),
                         ),
                         const SizedBox(height: 6),
                         TextFormField(
@@ -414,18 +415,18 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                             prefixStyle: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
-                              color: roleColor,
+                              color: context.adaptiveColor(roleColor),
                             ),
                             hintText: 'Contoh: 18000',
                             filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
+                            fillColor: context.adaptiveColor(const Color(0xFFF8FAFC)),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                              borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide(color: roleColor, width: 2),
+                              borderSide: BorderSide(color: context.adaptiveColor(roleColor), width: 2),
                             ),
                           ),
                           validator: (val) {
@@ -443,9 +444,9 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                         const SizedBox(height: 12),
 
                         // Tombol Penyesuaian Cepat (Quick Percentage Chips)
-                        const Text(
+                        Text(
                           'Penyesuaian Cepat (Markup / Diskon):',
-                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: context.adaptiveColor(const Color(0xFF64748B))),
                         ),
                         const SizedBox(height: 6),
                         Wrap(
@@ -468,10 +469,22 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
 
                         const SizedBox(height: 14),
 
+                        TextFormField(
+                          controller: costController,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Harga beli per unit (Rp)',
+                            helperText: 'Kosongkan jika harga beli tetap',
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: (v) => (v?.trim().isNotEmpty ?? false) && (int.tryParse(v!.trim()) ?? 0) <= 0
+                              ? 'Masukkan harga beli lebih dari nol' : null,
+                        ),
+                        const SizedBox(height: 12),
                         // Catatan Perubahan (Opsional)
-                        const Text(
+                        Text(
                           'Catatan / Alasan Perubahan (Opsional):',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.adaptiveColor(const Color(0xFF64748B))),
                         ),
                         const SizedBox(height: 6),
                         TextFormField(
@@ -479,20 +492,20 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                           maxLines: 2,
                           decoration: InputDecoration(
                             hintText: 'Misal: Penyesuaian harga produsen / promo sales',
-                            hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                            hintStyle: TextStyle(fontSize: 12, color: context.adaptiveColor(const Color(0xFF94A3B8))),
                             filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
+                            fillColor: context.adaptiveColor(const Color(0xFFF8FAFC)),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                              borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
                             ),
                           ),
                         ),
                         const SizedBox(height: 12),
                         // Periode Berlaku Harga
-                        const Text(
+                        Text(
                           'Periode Berlaku Harga:',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.adaptiveColor(const Color(0xFF64748B))),
                         ),
                         const SizedBox(height: 6),
                         Row(
@@ -591,15 +604,24 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
 
                           final nav = Navigator.of(ctx);
                           final messenger = ScaffoldMessenger.of(context);
-                          await InventoryService.updateProductPrice(
-                            item.id,
-                            newPrice,
-                            updatedBy: currentUser?.id,
-                            updatedByName: currentUser?.name ?? 'Admin',
-                            keterangan: catatanController.text.trim(),
-                            startedAt: startedAt,
-                            endedAt: endedAt,
-                          );
+                          try {
+                            await InventoryService.updateProductPrice(
+                              item.id,
+                              newPrice,
+                              hargaBeli: int.tryParse(costController.text.trim()),
+                              updatedBy: currentUser?.id,
+                              updatedByName: currentUser?.name ?? 'Admin',
+                              keterangan: catatanController.text.trim(),
+                              startedAt: startedAt,
+                              endedAt: endedAt,
+                            );
+                          } catch (_) {
+                            if (!mounted) return;
+                            setState(() => _isSaving = false);
+                            if (ctx.mounted) setDialogState(() {});
+                            messenger.showSnackBar(const SnackBar(content: Text('Harga gagal disimpan. Periksa koneksi dan coba lagi.')));
+                            return;
+                          }
 
                           if (!mounted) return;
                           setState(() {
@@ -812,7 +834,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
             subtitle: 'Total Stok: $totalStok Unit',
             icon: Icons.inventory_2_rounded,
             color: const Color(0xFF1D4ED8),
-            bgColor: const Color(0xFFEFF6FF),
+            bgColor: context.adaptiveColor(const Color(0xFFEFF6FF)),
           ),
           _buildStatCard(
             title: 'Rata-Rata Harga',
@@ -820,7 +842,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
             subtitle: 'Dari $totalProduk produk aktif',
             icon: Icons.show_chart_rounded,
             color: const Color(0xFF0D9488),
-            bgColor: const Color(0xFFF0FDFA),
+            bgColor: context.adaptiveColor(const Color(0xFFF0FDFA)),
           ),
           _buildStatCard(
             title: 'Harga Tertinggi',
@@ -828,7 +850,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
             subtitle: highestProduct?.namaBarang ?? '-',
             icon: Icons.trending_up_rounded,
             color: const Color(0xFFD97706),
-            bgColor: const Color(0xFFFFFBEB),
+            bgColor: context.adaptiveColor(const Color(0xFFFFFBEB)),
           ),
           _buildStatCard(
             title: 'Harga Terendah',
@@ -836,7 +858,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
             subtitle: lowestProduct?.namaBarang ?? '-',
             icon: Icons.trending_down_rounded,
             color: const Color(0xFF7C3AED),
-            bgColor: const Color(0xFFF5F3FF),
+            bgColor: context.adaptiveColor(const Color(0xFFF5F3FF)),
           ),
         ];
 
@@ -870,9 +892,9 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.panelColor,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -899,7 +921,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: context.adaptiveColor(const Color(0xFF64748B))),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -914,7 +936,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
           const SizedBox(height: 2),
           Text(
             subtitle,
-            style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
+            style: TextStyle(fontSize: 10, color: context.adaptiveColor(const Color(0xFF94A3B8))),
             overflow: TextOverflow.ellipsis,
           ),
         ],
@@ -981,35 +1003,35 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
     final filtered = _filteredProducts;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F5F9),
+      backgroundColor: context.pageColor,
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: kTextColor),
+          icon: Icon(Icons.arrow_back_rounded, color: context.inkColor),
           tooltip: 'Kembali ke Dashboard',
           onPressed: _backToDashboard,
         ),
         title: Text(
           isManager ? 'Master & Penetapan Harga Barang' : 'Daftar Harga Barang Resmi',
-          style: const TextStyle(
-            color: kTextColor,
+          style: TextStyle(
+            color: context.inkColor,
             fontWeight: FontWeight.bold,
             fontSize: 18,
           ),
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         elevation: 0.5,
-        iconTheme: const IconThemeData(color: kTextColor),
+        iconTheme: IconThemeData(color: context.inkColor),
         actions: [
           IconButton(
             tooltip: 'Muat Ulang Data Harga',
             onPressed: _isLoading ? null : _loadProducts,
             icon: _isLoading
-                ? const SizedBox(
+                ? SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: kPrimaryColor),
+                    child: CircularProgressIndicator(strokeWidth: 2, color: context.actionColor),
                   )
-                : const Icon(Icons.refresh_rounded, color: kTextColor),
+                : Icon(Icons.refresh_rounded, color: context.inkColor),
           ),
           Padding(
             padding: const EdgeInsets.only(right: 14, left: 4),
@@ -1052,9 +1074,9 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
   ) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.panelColor,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -1077,7 +1099,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                   color: roleLight,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(Icons.monetization_on_rounded, color: roleColor, size: 24),
+                child: Icon(Icons.monetization_on_rounded, color: context.adaptiveColor(roleColor), size: 24),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1086,17 +1108,17 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                   children: [
                     Text(
                       isManager ? 'Daftar & Pengaturan Harga Jual' : 'Katalog Harga Jual Resmi',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF0F172A),
+                        color: context.adaptiveColor(const Color(0xFF0F172A)),
                       ),
                     ),
                     Text(
                       isManager
                           ? 'Kelola dan perbarui harga jual resmi produk untuk seluruh sales lapangan'
                           : 'Daftar harga jual resmi barang untuk transaksi penjualan toko & kanvas',
-                      style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                      style: TextStyle(fontSize: 12, color: context.adaptiveColor(const Color(0xFF64748B))),
                     ),
                   ],
                 ),
@@ -1115,7 +1137,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                   controller: _searchCtrl,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.search, size: 20, color: Color(0xFF64748B)),
+                    prefixIcon: Icon(Icons.search, size: 20, color: context.adaptiveColor(const Color(0xFF64748B))),
                     suffixIcon: _searchCtrl.text.isNotEmpty
                         ? IconButton(
                             icon: const Icon(Icons.clear, size: 18),
@@ -1126,21 +1148,21 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                           )
                         : null,
                     hintText: 'Cari barang, kode, atau kategori...',
-                    hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
+                    hintStyle: TextStyle(fontSize: 12.5, color: context.adaptiveColor(const Color(0xFF94A3B8))),
                     filled: true,
-                    fillColor: const Color(0xFFF8FAFC),
+                    fillColor: context.adaptiveColor(const Color(0xFFF8FAFC)),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                      borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                      borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(color: roleColor),
+                      borderSide: BorderSide(color: context.adaptiveColor(roleColor)),
                     ),
                   ),
                 ),
@@ -1149,15 +1171,15 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: context.adaptiveColor(const Color(0xFFF8FAFC)),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
                     value: _selectedSort,
-                    icon: const Icon(Icons.sort_rounded, size: 18, color: Color(0xFF64748B)),
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: kTextColor),
+                    icon: Icon(Icons.sort_rounded, size: 18, color: context.adaptiveColor(const Color(0xFF64748B))),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: context.inkColor),
                     items: ['Default', 'Harga Terendah', 'Harga Tertinggi', 'Nama (A-Z)', 'Stok Terbanyak']
                         .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                         .toList(),
@@ -1186,10 +1208,10 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                       decoration: BoxDecoration(
-                        color: isSelected ? roleColor : const Color(0xFFF1F5F9),
+                        color: isSelected ? roleColor : context.adaptiveColor(const Color(0xFFF1F5F9)),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                          color: isSelected ? roleColor : const Color(0xFFE2E8F0),
+                          color: isSelected ? roleColor : context.adaptiveColor(const Color(0xFFE2E8F0)),
                         ),
                       ),
                       child: Text(
@@ -1197,7 +1219,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
-                          color: isSelected ? Colors.white : const Color(0xFF475569),
+                          color: isSelected ? Colors.white : context.adaptiveColor(const Color(0xFF475569)),
                         ),
                       ),
                     ),
@@ -1216,11 +1238,11 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
               child: Center(
                 child: Column(
                   children: [
-                    Icon(Icons.search_off_rounded, size: 48, color: Colors.grey.shade400),
+                    Icon(Icons.search_off_rounded, size: 48, color: context.adaptiveColor(Colors.grey.shade400)),
                     const SizedBox(height: 10),
-                    const Text(
+                    Text(
                       'Tidak ada data harga barang yang cocok.',
-                      style: TextStyle(color: kSecondaryColor, fontSize: 13),
+                      style: TextStyle(color: context.mutedColor, fontSize: 13),
                     ),
                   ],
                 ),
@@ -1253,16 +1275,16 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Row(
           children: [
-            const Icon(Icons.history_rounded, color: kPrimaryColor),
+            Icon(Icons.history_rounded, color: context.actionColor),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 'Riwayat Harga: ${item.namaBarang}',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kTextColor),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.inkColor),
               ),
             ),
           ],
@@ -1270,12 +1292,12 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
         content: SizedBox(
           width: 440,
           child: history.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 20),
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
                   child: Text(
                     'Belum ada catatan perubahan harga untuk produk ini.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, color: kSecondaryColor),
+                    style: TextStyle(fontSize: 13, color: context.mutedColor),
                   ),
                 )
               : ConstrainedBox(
@@ -1289,10 +1311,10 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                       return Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: h.isCurrentlyActive ? const Color(0xFFF0FDF4) : const Color(0xFFF8FAFC),
+                          color: h.isCurrentlyActive ? context.adaptiveColor(const Color(0xFFF0FDF4)) : context.adaptiveColor(const Color(0xFFF8FAFC)),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: h.isCurrentlyActive ? const Color(0xFFBBF7D0) : const Color(0xFFE2E8F0),
+                            color: h.isCurrentlyActive ? context.adaptiveColor(const Color(0xFFBBF7D0)) : context.adaptiveColor(const Color(0xFFE2E8F0)),
                           ),
                         ),
                         child: Column(
@@ -1306,13 +1328,13 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                                   style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.bold,
-                                    color: h.isCurrentlyActive ? const Color(0xFF15803D) : kTextColor,
+                                    color: h.isCurrentlyActive ? context.adaptiveColor(const Color(0xFF15803D)) : context.inkColor,
                                   ),
                                 ),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: h.isCurrentlyActive ? const Color(0xFFDCFCE7) : const Color(0xFFE2E8F0),
+                                    color: h.isCurrentlyActive ? context.adaptiveColor(const Color(0xFFDCFCE7)) : context.adaptiveColor(const Color(0xFFE2E8F0)),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
@@ -1320,7 +1342,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.bold,
-                                      color: h.isCurrentlyActive ? const Color(0xFF15803D) : const Color(0xFF475569),
+                                      color: h.isCurrentlyActive ? context.adaptiveColor(const Color(0xFF15803D)) : context.adaptiveColor(const Color(0xFF475569)),
                                     ),
                                   ),
                                 ),
@@ -1329,12 +1351,12 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                             const SizedBox(height: 4),
                             Text(
                               h.keterangan.isNotEmpty ? h.keterangan : 'Pembaruan harga',
-                              style: const TextStyle(fontSize: 12, color: kTextColor),
+                              style: TextStyle(fontSize: 12, color: context.inkColor),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               'Berlaku: ${fmtDate(h.startedAt)} - ${h.endedAt != null ? fmtDate(h.endedAt!) : "Sekarang"} • Oleh: ${h.createdByName}',
-                              style: const TextStyle(fontSize: 10.5, color: kSecondaryColor),
+                              style: TextStyle(fontSize: 10.5, color: context.mutedColor),
                             ),
                           ],
                         ),
@@ -1360,39 +1382,39 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
+            color: context.adaptiveColor(const Color(0xFFF8FAFC)),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
           ),
-          child: const Row(
+          child: Row(
             children: [
               SizedBox(
                 width: 32,
-                child: Text('No', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF475569))),
+                child: Text('No', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: context.adaptiveColor(const Color(0xFF475569)))),
               ),
               Expanded(
                 flex: 4,
-                child: Text('Nama & Detail Barang', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF475569))),
+                child: Text('Nama & Detail Barang', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: context.adaptiveColor(const Color(0xFF475569)))),
               ),
               Expanded(
                 flex: 2,
-                child: Text('Kode Barang', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF475569))),
+                child: Text('Kode Barang', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: context.adaptiveColor(const Color(0xFF475569)))),
               ),
               Expanded(
                 flex: 2,
-                child: Text('Kategori', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF475569))),
+                child: Text('Kategori', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: context.adaptiveColor(const Color(0xFF475569)))),
               ),
               Expanded(
                 flex: 2,
-                child: Text('Stok Gudang', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF475569))),
+                child: Text('Stok Gudang', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: context.adaptiveColor(const Color(0xFF475569)))),
               ),
               Expanded(
                 flex: 3,
-                child: Text('Harga Jual Resmi', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF475569))),
+                child: Text('Harga Jual Resmi', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: context.adaptiveColor(const Color(0xFF475569)))),
               ),
               SizedBox(
                 width: 156,
-                child: Text('Aksi', textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF475569))),
+                child: Text('Aksi', textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: context.adaptiveColor(const Color(0xFF475569)))),
               ),
             ],
           ),
@@ -1410,9 +1432,9 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
             return Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.panelColor,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
               ),
               child: Row(
                 children: [
@@ -1420,7 +1442,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                     width: 32,
                     child: Text(
                       '${index + 1}',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: context.adaptiveColor(const Color(0xFF64748B))),
                     ),
                   ),
                   Expanded(
@@ -1441,12 +1463,12 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                             children: [
                               Text(
                                 item.namaBarang,
-                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: kTextColor),
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: context.inkColor),
                                 overflow: TextOverflow.ellipsis,
                               ),
                               Text(
                                 'Satuan: ${item.satuan}',
-                                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                style: TextStyle(fontSize: 11, color: context.adaptiveColor(const Color(0xFF64748B))),
                               ),
                             ],
                           ),
@@ -1461,13 +1483,13 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF1F5F9),
+                          color: context.adaptiveColor(const Color(0xFFF1F5F9)),
                           borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: const Color(0xFFCBD5E1)),
+                          border: Border.all(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
                         ),
                         child: Text(
                           item.kodeBarang,
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: context.adaptiveColor(const Color(0xFF334155))),
                         ),
                       ),
                     ),
@@ -1476,7 +1498,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                     flex: 2,
                     child: Text(
                       item.kategori,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Color(0xFF475569)),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: context.adaptiveColor(const Color(0xFF475569))),
                     ),
                   ),
                   Expanded(
@@ -1486,7 +1508,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: item.stokGudang > 0 ? const Color(0xFF047857) : const Color(0xFFDC2626),
+                        color: item.stokGudang > 0 ? context.adaptiveColor(const Color(0xFF047857)) : context.adaptiveColor(const Color(0xFFDC2626)),
                       ),
                     ),
                   ),
@@ -1495,31 +1517,31 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF0FDF4),
+                        color: context.adaptiveColor(const Color(0xFFF0FDF4)),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFBBF7D0)),
+                        border: Border.all(color: context.adaptiveColor(const Color(0xFFBBF7D0))),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.sell_outlined, size: 13, color: Color(0xFF15803D)),
+                          Icon(Icons.sell_outlined, size: 13, color: context.adaptiveColor(const Color(0xFF15803D))),
                           const SizedBox(width: 5),
                           Flexible(
                             child: Text.rich(
                               TextSpan(
                                 text: item.formattedHarga,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.bold,
-                                  color: Color(0xFF15803D),
+                                  color: context.adaptiveColor(const Color(0xFF15803D)),
                                 ),
                                 children: [
                                   TextSpan(
                                     text: ' / ${item.satuan}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.normal,
-                                      color: Color(0xFF166534),
+                                      color: context.adaptiveColor(const Color(0xFF166534)),
                                     ),
                                   ),
                                 ],
@@ -1543,7 +1565,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                             tooltip: 'Riwayat Harga',
                             padding: const EdgeInsets.all(6),
                             constraints: const BoxConstraints(),
-                            icon: const Icon(Icons.history_rounded, size: 19, color: Color(0xFF475569)),
+                            icon: Icon(Icons.history_rounded, size: 19, color: context.adaptiveColor(const Color(0xFF475569))),
                             onPressed: () => _tampilkanRiwayatHarga(item),
                           ),
                           const SizedBox(width: 4),
@@ -1565,12 +1587,12 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                               alignment: Alignment.center,
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF1F5F9),
+                                color: context.adaptiveColor(const Color(0xFFF1F5F9)),
                                 borderRadius: BorderRadius.circular(6),
                               ),
-                              child: const Text(
+                              child: Text(
                                 'Harga Resmi',
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: context.adaptiveColor(const Color(0xFF64748B))),
                               ),
                             ),
                         ],
@@ -1597,9 +1619,9 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
         return Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.panelColor,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.02),
@@ -1631,25 +1653,25 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF1F5F9),
+                                color: context.adaptiveColor(const Color(0xFFF1F5F9)),
                                 borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: const Color(0xFFCBD5E1)),
+                                border: Border.all(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
                               ),
                               child: Text(
                                 item.kodeBarang,
-                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: context.adaptiveColor(const Color(0xFF334155))),
                               ),
                             ),
                             const SizedBox(width: 6),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFEFF6FF),
+                                color: context.adaptiveColor(const Color(0xFFEFF6FF)),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
                                 item.kategori,
-                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF1D4ED8)),
+                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: context.adaptiveColor(const Color(0xFF1D4ED8))),
                               ),
                             ),
                           ],
@@ -1657,11 +1679,11 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                         const SizedBox(height: 4),
                         Text(
                           item.namaBarang,
-                          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: kTextColor),
+                          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: context.inkColor),
                         ),
                         Text(
                           'Stok Gudang: ${item.stokGudang} ${item.satuan}',
-                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                          style: TextStyle(fontSize: 11, color: context.adaptiveColor(const Color(0xFF64748B))),
                         ),
                       ],
                     ),
@@ -1677,20 +1699,20 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Harga Jual Resmi:', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                      Text('Harga Jual Resmi:', style: TextStyle(fontSize: 10.5, color: context.adaptiveColor(const Color(0xFF64748B)))),
                       Row(
                         children: [
                           Text(
                             item.formattedHarga,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF15803D),
+                              color: context.adaptiveColor(const Color(0xFF15803D)),
                             ),
                           ),
                           Text(
                             ' / ${item.satuan}',
-                            style: const TextStyle(fontSize: 11.5, color: Color(0xFF166534)),
+                            style: TextStyle(fontSize: 11.5, color: context.adaptiveColor(const Color(0xFF166534))),
                           ),
                         ],
                       ),
@@ -1701,7 +1723,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                     children: [
                       IconButton(
                         tooltip: 'Riwayat Harga',
-                        icon: const Icon(Icons.history_rounded, size: 20, color: Color(0xFF475569)),
+                        icon: Icon(Icons.history_rounded, size: 20, color: context.adaptiveColor(const Color(0xFF475569))),
                         onPressed: () => _tampilkanRiwayatHarga(item),
                       ),
                       if (isManager)
@@ -1721,12 +1743,12 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF1F5F9),
+                            color: context.adaptiveColor(const Color(0xFFF1F5F9)),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: const Text(
+                          child: Text(
                             'Harga Resmi',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: context.adaptiveColor(const Color(0xFF64748B))),
                           ),
                         ),
                     ],

@@ -84,7 +84,7 @@ class _FR12RegisterScreenState extends State<FR12RegisterScreen> {
                   _confirmPasswordController.clear();
                 });
               },
-              child: const Text('Daftarkan Sales Lain', style: TextStyle(color: kSecondaryColor)),
+              child: Text('Daftarkan Sales Lain', style: TextStyle(color: context.mutedColor)),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
@@ -139,17 +139,17 @@ class _FR12RegisterScreenState extends State<FR12RegisterScreen> {
     final isAuthorizedManager = currentUser != null && currentUser.isManager;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F9),
+      backgroundColor: context.pageColor,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: kTextColor),
+          icon: Icon(Icons.arrow_back, color: context.inkColor),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
+        title: Text(
           'Daftarkan Akun Sales',
-          style: TextStyle(color: kTextColor, fontWeight: FontWeight.bold, fontSize: 18),
+          style: TextStyle(color: context.inkColor, fontWeight: FontWeight.bold, fontSize: 18),
         ),
         centerTitle: false,
       ),
@@ -170,7 +170,7 @@ class _FR12RegisterScreenState extends State<FR12RegisterScreen> {
       padding: const EdgeInsets.all(24),
       margin: const EdgeInsets.only(top: 32),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.panelColor,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -192,16 +192,16 @@ class _FR12RegisterScreenState extends State<FR12RegisterScreen> {
             child: Icon(Icons.lock_person_rounded, size: 54, color: Colors.red.shade700),
           ),
           const SizedBox(height: 20),
-          const Text(
+          Text(
             'Akses Pendaftaran Dibatasi',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kTextColor),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: context.inkColor),
           ),
           const SizedBox(height: 10),
-          const Text(
+          Text(
             'Khusus akun Sales tidak dapat mendaftarkan akun secara mandiri. Pendaftaran akun Sales baru hanya dapat dilakukan oleh Administrator atau Owner CV Maju Bersama.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: kSecondaryColor, height: 1.4),
+            style: TextStyle(fontSize: 13, color: context.mutedColor, height: 1.4),
           ),
           const SizedBox(height: 24),
           SizedBox(
@@ -245,15 +245,15 @@ class _FR12RegisterScreenState extends State<FR12RegisterScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 children: [
                   CircleAvatar(
                     radius: 26,
                     backgroundColor: Colors.white,
-                    child: Icon(Icons.person_add_alt_1, size: 28, color: kPrimaryColor),
+                    child: Icon(Icons.person_add_alt_1, size: 28, color: context.actionColor),
                   ),
-                  SizedBox(width: 14),
-                  Expanded(
+                  const SizedBox(width: 14),
+                  const Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -301,7 +301,7 @@ class _FR12RegisterScreenState extends State<FR12RegisterScreen> {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.panelColor,
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
@@ -324,7 +324,7 @@ class _FR12RegisterScreenState extends State<FR12RegisterScreen> {
                   decoration: InputDecoration(
                     labelText: 'Nama Lengkap Sales',
                     hintText: 'Contoh: Ahmad Hidayat',
-                    prefixIcon: const Icon(Icons.person_outline, color: kPrimaryColor),
+                    prefixIcon: Icon(Icons.person_outline, color: context.actionColor),
                     floatingLabelBehavior: FloatingLabelBehavior.always,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(15),
@@ -359,7 +359,7 @@ class _FR12RegisterScreenState extends State<FR12RegisterScreen> {
                   decoration: InputDecoration(
                     labelText: 'Email Sales / Gmail',
                     hintText: 'sales.baru@gmail.com',
-                    prefixIcon: const Icon(Icons.email_outlined, color: kPrimaryColor),
+                    prefixIcon: Icon(Icons.email_outlined, color: context.actionColor),
                     floatingLabelBehavior: FloatingLabelBehavior.always,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(15),
@@ -395,7 +395,7 @@ class _FR12RegisterScreenState extends State<FR12RegisterScreen> {
                   decoration: InputDecoration(
                     labelText: 'No. Telepon / WhatsApp',
                     hintText: '081234567890',
-                    prefixIcon: const Icon(Icons.phone_outlined, color: kPrimaryColor),
+                    prefixIcon: Icon(Icons.phone_outlined, color: context.actionColor),
                     floatingLabelBehavior: FloatingLabelBehavior.always,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(15),
@@ -430,11 +430,11 @@ class _FR12RegisterScreenState extends State<FR12RegisterScreen> {
                   decoration: InputDecoration(
                     labelText: 'Password Akun Sales',
                     hintText: 'Minimal 6 karakter',
-                    prefixIcon: const Icon(Icons.lock_outline, color: kPrimaryColor),
+                    prefixIcon: Icon(Icons.lock_outline, color: context.actionColor),
                     suffixIcon: IconButton(
                       icon: Icon(
                         _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                        color: kSecondaryColor,
+                        color: context.mutedColor,
                       ),
                       onPressed: () {
                         setState(() {
@@ -476,11 +476,11 @@ class _FR12RegisterScreenState extends State<FR12RegisterScreen> {
                   decoration: InputDecoration(
                     labelText: 'Konfirmasi Password',
                     hintText: 'Ulangi password di atas',
-                    prefixIcon: const Icon(Icons.lock_outline, color: kPrimaryColor),
+                    prefixIcon: Icon(Icons.lock_outline, color: context.actionColor),
                     suffixIcon: IconButton(
                       icon: Icon(
                         _obscureConfirmPassword ? Icons.visibility_off : Icons.visibility,
-                        color: kSecondaryColor,
+                        color: context.mutedColor,
                       ),
                       onPressed: () {
                         setState(() {
@@ -519,18 +519,18 @@ class _FR12RegisterScreenState extends State<FR12RegisterScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: kPrimaryLightColor.withValues(alpha: 0.5),
+                    color: context.adaptiveColor(kPrimaryLightColor).withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: kPrimaryColor.withValues(alpha: 0.25)),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Icon(Icons.info_outline, size: 20, color: kPrimaryColor),
-                      SizedBox(width: 10),
+                      Icon(Icons.info_outline, size: 20, color: context.actionColor),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           'Akun yang didaftarkan otomatis mendapatkan hak akses Sales Lapangan dan dapat langsung login via Email/Password atau Google Gmail.',
-                          style: TextStyle(fontSize: 12, color: kTextColor, height: 1.3),
+                          style: TextStyle(fontSize: 12, color: context.inkColor, height: 1.3),
                         ),
                       ),
                     ],
@@ -549,17 +549,17 @@ class _FR12RegisterScreenState extends State<FR12RegisterScreen> {
                       children: [
                         SvgPicture.asset('assets/icons/google-icon.svg', width: 18, height: 18),
                         const SizedBox(width: 8),
-                        const Expanded(
+                        Expanded(
                           child: Text(
                             'Izinkan Login Akun Google (Gmail)',
-                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: kTextColor),
+                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: context.inkColor),
                           ),
                         ),
                       ],
                     ),
-                    subtitle: const Text(
+                    subtitle: Text(
                       'Sales dapat langsung login menggunakan tombol Google Gmail dengan email ini.',
-                      style: TextStyle(fontSize: 11, color: kSecondaryColor),
+                      style: TextStyle(fontSize: 11, color: context.mutedColor),
                     ),
                     onChanged: (val) {
                       setState(() {

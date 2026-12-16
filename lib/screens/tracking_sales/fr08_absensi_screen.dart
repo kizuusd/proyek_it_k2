@@ -11,6 +11,7 @@ import '../../constants.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/attendance_service.dart';
 import '../../widgets/attendance_hours_dialog.dart';
+import '../../widgets/attendance_break.dart';
 import '../../widgets/location_map.dart';
 import '../../widgets/attendance_location_detail.dart';
 import '../../widgets/report_date_filter.dart';
@@ -302,16 +303,16 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (dialogCtx, setDialogState) => AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: context.panelColor,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           title: Row(
             children: [
-              const Icon(Icons.edit_calendar_rounded, color: kPrimaryColor),
+              Icon(Icons.edit_calendar_rounded, color: context.actionColor),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Koreksi Absensi: ${record.salesName}',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kTextColor),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.inkColor),
                 ),
               ),
             ],
@@ -325,7 +326,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
                 children: [
                   Text(
                     'Tanggal: ${record.tanggal}',
-                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: kSecondaryColor),
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: context.mutedColor),
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
@@ -458,16 +459,16 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Row(
           children: [
-            const Icon(Icons.history_rounded, color: kPrimaryColor),
+            Icon(Icons.history_rounded, color: context.actionColor),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 'Jejak Koreksi (${record.tanggal})',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kTextColor),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.inkColor),
               ),
             ),
           ],
@@ -475,12 +476,12 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
         content: SizedBox(
           width: 420,
           child: logs.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Text(
                     'Belum ada riwayat koreksi untuk catatan absensi ini.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: kSecondaryColor, fontSize: 13),
+                    style: TextStyle(color: context.mutedColor, fontSize: 13),
                   ),
                 )
               : ConstrainedBox(
@@ -494,9 +495,9 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
                       return Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
+                          color: context.adaptiveColor(const Color(0xFFF8FAFC)),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                          border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -507,14 +508,14 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
                             ),
                             Text(
                               'Masuk: ${c.oldCheckinTime ?? '-'} → ${c.newCheckinTime ?? '-'} | Pulang: ${c.oldCheckoutTime ?? '-'} → ${c.newCheckoutTime ?? '-'}',
-                              style: const TextStyle(fontSize: 11.5, color: kSecondaryColor),
+                              style: TextStyle(fontSize: 11.5, color: context.mutedColor),
                             ),
                             const SizedBox(height: 4),
                             Text('Alasan: ${c.reason}', style: const TextStyle(fontSize: 12)),
                             const SizedBox(height: 2),
                             Text(
                               'Korektor: ${c.correctedByName}',
-                              style: const TextStyle(fontSize: 10.5, color: kSecondaryColor),
+                              style: TextStyle(fontSize: 10.5, color: context.mutedColor),
                             ),
                           ],
                         ),
@@ -558,19 +559,19 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
     final izinCount = summaryRecords.where((r) => r.status == 'izin' || r.status == 'sakit').length;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F9),
+      backgroundColor: context.pageColor,
       appBar: AppBar(
         title: Text(
           isManager ? 'Rekap Absensi Sales' : 'Absensi Sales',
-          style: const TextStyle(color: kTextColor, fontWeight: FontWeight.bold),
+          style: TextStyle(color: context.inkColor, fontWeight: FontWeight.bold),
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         elevation: 0,
-        iconTheme: const IconThemeData(color: kTextColor),
+        iconTheme: IconThemeData(color: context.inkColor),
         actions: [
           if (isManager)
             IconButton(
-              icon: const Icon(Icons.schedule_outlined, color: kPrimaryColor),
+              icon: Icon(Icons.schedule_outlined, color: context.actionColor),
               tooltip: 'Pengaturan Jam Absensi',
               onPressed: () async {
                 final saved = await showDialog<bool>(
@@ -585,14 +586,14 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
               },
             ),
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: kPrimaryColor),
+            icon: Icon(Icons.refresh_rounded, color: context.actionColor),
             tooltip: 'Segarkan',
             onPressed: _loadData,
           ),
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: kPrimaryColor))
+          ? Center(child: CircularProgressIndicator(color: context.actionColor))
           : RefreshIndicator(
               onRefresh: _loadData,
               child: ListView(
@@ -645,10 +646,10 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
                     isManager
                         ? 'Daftar Kehadiran Sales (${filtered.length})'
                         : 'Riwayat Absensi Saya (${filtered.length})',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: kTextColor,
+                      color: context.inkColor,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -657,16 +658,16 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(vertical: 36),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: context.panelColor,
                         borderRadius: BorderRadius.circular(16),
                       ),
-                      child: const Column(
+                      child: Column(
                         children: [
-                          Icon(Icons.event_busy_outlined, size: 42, color: kSecondaryColor),
-                          SizedBox(height: 8),
+                          Icon(Icons.event_busy_outlined, size: 42, color: context.mutedColor),
+                          const SizedBox(height: 8),
                           Text(
                             'Belum ada data absensi pada filter ini.',
-                            style: TextStyle(fontSize: 13, color: kSecondaryColor),
+                            style: TextStyle(fontSize: 13, color: context.mutedColor),
                           ),
                         ],
                       ),
@@ -687,9 +688,9 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.panelColor,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
@@ -706,23 +707,23 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFECFDF5),
+                  color: context.adaptiveColor(const Color(0xFFECFDF5)),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.fingerprint_rounded, color: Color(0xFF047857), size: 26),
+                child: Icon(Icons.fingerprint_rounded, color: context.adaptiveColor(const Color(0xFF047857)), size: 26),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Status Absensi Hari Ini',
-                      style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: kTextColor),
+                      style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: context.inkColor),
                     ),
                     Text(
                       'Tanggal: $todayStr • Waktu Server (WIB)',
-                      style: const TextStyle(fontSize: 11.5, color: kSecondaryColor),
+                      style: TextStyle(fontSize: 11.5, color: context.mutedColor),
                     ),
                   ],
                 ),
@@ -739,7 +740,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.bold,
-                      color: _statusColor(_todayRecord!.status),
+                      color: context.adaptiveColor(_statusColor(_todayRecord!.status)),
                     ),
                   ),
                 ),
@@ -749,9 +750,9 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
+              color: context.adaptiveColor(const Color(0xFFF8FAFC)),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
             ),
             child: Row(
               children: [
@@ -759,44 +760,44 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Check-In', style: TextStyle(fontSize: 11, color: kSecondaryColor)),
+                      Text('Check-In', style: TextStyle(fontSize: 11, color: context.mutedColor)),
                       const SizedBox(height: 2),
                       Text(
                         hasCheckedIn ? '${_todayRecord!.checkinTime ?? '-'} WIB' : 'Belum Check-In',
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: kTextColor),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: context.inkColor),
                       ),
                     ],
                   ),
                 ),
-                Container(width: 1, height: 28, color: const Color(0xFFE2E8F0)),
+                Container(width: 1, height: 28, color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Check-Out', style: TextStyle(fontSize: 11, color: kSecondaryColor)),
+                      Text('Check-Out', style: TextStyle(fontSize: 11, color: context.mutedColor)),
                       const SizedBox(height: 2),
                       Text(
                         hasCheckedOut ? '${_todayRecord!.checkoutTime ?? '-'} WIB' : 'Belum Check-Out',
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: kTextColor),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: context.inkColor),
                       ),
                     ],
                   ),
                 ),
                 if (hasCheckedOut) ...[
-                  Container(width: 1, height: 28, color: const Color(0xFFE2E8F0)),
+                  Container(width: 1, height: 28, color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                   const SizedBox(width: 12),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Durasi', style: TextStyle(fontSize: 11, color: kSecondaryColor)),
+                      Text('Durasi', style: TextStyle(fontSize: 11, color: context.mutedColor)),
                       const SizedBox(height: 2),
                       Text(
                         _todayRecord!.formattedDurasi,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF047857),
+                          color: context.adaptiveColor(const Color(0xFF047857)),
                         ),
                       ),
                     ],
@@ -813,7 +814,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
                 labelText: 'Catatan Kehadiran (Opsional)',
                 hintText: 'Misal: Mulai kanvas area Surabaya Barat',
                 filled: true,
-                fillColor: const Color(0xFFF8FAFC),
+                fillColor: context.adaptiveColor(const Color(0xFFF8FAFC)),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               ),
@@ -839,7 +840,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
             ),
             Text(
               _isSubmitting ? 'Mengambil lokasi dan mengirim bukti…' : 'Lokasi diambil saat Anda mengirim absensi.',
-              style: const TextStyle(fontSize: 12, color: kSecondaryColor),
+              style: TextStyle(fontSize: 12, color: context.mutedColor),
             ),
           ],
           const SizedBox(height: 14),
@@ -884,6 +885,8 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
               ),
             ],
           ),
+          const Divider(height: 28),
+          AttendanceBreak(checkedIn: hasCheckedIn, checkedOut: hasCheckedOut, busy: _isSubmitting),
         ],
       ),
     );
@@ -898,20 +901,20 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.panelColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              _statChip('Hadir', '$hadir', const Color(0xFF047857), const Color(0xFFECFDF5)),
+              _statChip('Hadir', '$hadir', const Color(0xFF047857), context.adaptiveColor(const Color(0xFFECFDF5))),
               const SizedBox(width: 8),
-              _statChip('Terlambat', '$terlambat', const Color(0xFFD97706), const Color(0xFFFFFBEB)),
+              _statChip('Terlambat', '$terlambat', const Color(0xFFD97706), context.adaptiveColor(const Color(0xFFFFFBEB))),
               const SizedBox(width: 8),
-              _statChip('Izin/Sakit', '$izin', const Color(0xFF1D4ED8), const Color(0xFFEFF6FF)),
+              _statChip('Izin/Sakit', '$izin', const Color(0xFF1D4ED8), context.adaptiveColor(const Color(0xFFEFF6FF))),
             ],
           ),
           const SizedBox(height: 12),
@@ -1020,7 +1023,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
                         height: 220,
                         child: FlutterMap(
                           options: MapOptions(
-                            backgroundColor: const Color(0xFFF4F3EE),
+                            backgroundColor: context.adaptiveColor(const Color(0xFFF4F3EE)),
                             initialCenter: point,
                             initialZoom: 17,
                             minZoom: 2,
@@ -1044,7 +1047,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
                                   child: IconButton(
                                     padding: EdgeInsets.zero,
                                     tooltip: 'Detail lokasi absensi',
-                                    icon: const Icon(Icons.location_on, color: kPrimaryColor, size: 36),
+                                    icon: Icon(Icons.location_on, color: context.actionColor, size: 36),
                                     onPressed: () => showAttendanceLocationDetail(context,
                                       name: record.salesName,
                                       description: checkout ? 'Lokasi Check-Out' : 'Lokasi Check-In',
@@ -1103,12 +1106,12 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
                     children: [
                       Text(
                         isManager ? rec.salesName : rec.tanggal,
-                        style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: kTextColor),
+                        style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: context.inkColor),
                       ),
                       if (isManager)
                         Text(
                           rec.tanggal,
-                          style: const TextStyle(fontSize: 12, color: kSecondaryColor),
+                          style: TextStyle(fontSize: 12, color: context.mutedColor),
                         ),
                     ],
                   ),
@@ -1135,7 +1138,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.login_rounded, size: 15, color: Color(0xFF047857)),
+                    Icon(Icons.login_rounded, size: 15, color: context.adaptiveColor(const Color(0xFF047857))),
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
@@ -1148,7 +1151,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.logout_rounded, size: 15, color: Color(0xFFDC2626)),
+                    Icon(Icons.logout_rounded, size: 15, color: context.adaptiveColor(const Color(0xFFDC2626))),
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
@@ -1160,7 +1163,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
                 ),
                 Text(
                   rec.formattedDurasi,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: kPrimaryColor),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.actionColor),
                 ),
               ],
             ),
@@ -1168,7 +1171,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
               const SizedBox(height: 6),
               Text(
                 'Catatan: ${rec.catatanAdmin}',
-                style: const TextStyle(fontSize: 11.5, color: kSecondaryColor),
+                style: TextStyle(fontSize: 11.5, color: context.mutedColor),
               ),
             ],
             if (rec.hasCheckinEvidence || rec.hasCheckoutEvidence)

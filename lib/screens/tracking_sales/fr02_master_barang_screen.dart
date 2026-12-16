@@ -7,6 +7,7 @@ import '../../constants.dart';
 import '../../models/user_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/auth_service.dart';
+import '../../services/session_service.dart';
 import '../../services/inventory_service.dart';
 import '../../widgets/user_avatar.dart';
 import 'fr11_profil_screen.dart';
@@ -38,6 +39,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
   final TextEditingController _kodeBarangCtrl = TextEditingController(text: 'BRG-001');
   final TextEditingController _namaBarangCtrl = TextEditingController();
   final TextEditingController _deskripsiCtrl = TextEditingController();
+  final _modalCtrl = TextEditingController();
   final TextEditingController _stokGudangCtrl = TextEditingController();
   String _formSatuan = 'Pack';
   String _formKategori = 'Plastik';
@@ -56,6 +58,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
     _kodeBarangCtrl.dispose();
     _namaBarangCtrl.dispose();
     _deskripsiCtrl.dispose();
+    _modalCtrl.dispose();
     _stokGudangCtrl.dispose();
     super.dispose();
   }
@@ -110,6 +113,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
         _namaBarangCtrl.clear();
         _deskripsiCtrl.clear();
         _stokGudangCtrl.clear();
+        _modalCtrl.clear();
         _formSatuan = 'Pack';
         _formKategori = 'Plastik';
         _formFotoUrl = 'preset:plastik';
@@ -170,9 +174,9 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Pilih Foto / Visual Produk',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kTextColor),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.inkColor),
               ),
               const SizedBox(height: 14),
               Wrap(
@@ -204,10 +208,10 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
         width: 110,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFEFF6FF) : Colors.white,
+          color: isSelected ? context.adaptiveColor(const Color(0xFFEFF6FF)) : context.panelColor,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? const Color(0xFF1D4ED8) : const Color(0xFFE2E8F0),
+            color: isSelected ? const Color(0xFF1D4ED8) : context.adaptiveColor(const Color(0xFFE2E8F0)),
             width: isSelected ? 2 : 1,
           ),
         ),
@@ -342,7 +346,9 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
         ? 'BRG-${nextId.toString().padLeft(3, '0')}'
         : kode;
 
+    final modal = isManager ? int.tryParse(_modalCtrl.text.trim()) : null;
     ProductItem createdItem = ProductItem(
+      hargaBeli: modal,
       id: nextId,
       kodeBarang: finalKode,
       namaBarang: nama,
@@ -357,15 +363,18 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
 
     if (!InventoryService.isTestEnv) {
       try {
+        final token = await SessionService().getToken();
         final response = await http
             .post(
               Uri.parse('${AuthService.activeBaseUrl}/products'),
               headers: {
+                if (token != null) 'Authorization': 'Bearer $token',
                 'Content-Type': 'application/json',
                 'Accept': 'application/json',
               },
               body: jsonEncode({
                 'kode_barang': finalKode,
+                if (modal != null) 'harga_beli': modal,
                 'nama_barang': nama,
                 'kategori': _formKategori,
                 'deskripsi': deskripsi,
@@ -385,8 +394,18 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
           if (body['data'] != null) {
             createdItem = ProductItem.fromJson(Map<String, dynamic>.from(body['data']));
           }
+        } else {
+          throw StateError('Produk gagal disimpan');
         }
-      } catch (_) {}
+      } catch (_) {
+        if (modal != null) {
+          if (!mounted) return;
+          setState(() => _isSaving = false);
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Barang dan modal belum tersimpan. Periksa koneksi dan sesi akun.')));
+          return;
+        }
+      }
     }
 
     if (!mounted) return;
@@ -433,16 +452,16 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
-            const Icon(Icons.add_box_rounded, color: Color(0xFF1D4ED8)),
+            Icon(Icons.add_box_rounded, color: context.adaptiveColor(const Color(0xFF1D4ED8))),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 'Tambah Stok: ${item.namaBarang}',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kTextColor),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.inkColor),
               ),
             ),
           ],
@@ -453,7 +472,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
           children: [
             Text(
               'Kode: ${item.kodeBarang} • Stok Gudang Saat Ini: ${item.stokGudang} ${item.satuan} • Stok di Sales: ${item.stokSales} ${item.satuan}',
-              style: const TextStyle(fontSize: 12, color: kSecondaryColor),
+              style: TextStyle(fontSize: 12, color: context.mutedColor),
             ),
             const SizedBox(height: 16),
             TextField(
@@ -640,35 +659,35 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
         _requests.where((r) => r.status == StatusPengajuanStok.menunggu).toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F5F9),
+      backgroundColor: context.pageColor,
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: kTextColor),
+          icon: Icon(Icons.arrow_back_rounded, color: context.inkColor),
           tooltip: 'Kembali ke Dashboard',
           onPressed: _backToDashboard,
         ),
         title: Text(
           isManager ? 'Data Barang' : 'Data Barang Sales',
-          style: const TextStyle(
-            color: kTextColor,
+          style: TextStyle(
+            color: context.inkColor,
             fontWeight: FontWeight.bold,
             fontSize: 18,
           ),
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         elevation: 0.5,
-        iconTheme: const IconThemeData(color: kTextColor),
+        iconTheme: IconThemeData(color: context.inkColor),
         actions: [
           IconButton(
             tooltip: 'Muat Ulang Data Produk',
             onPressed: _isLoading ? null : _loadData,
             icon: _isLoading
-                ? const SizedBox(
+                ? SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: kPrimaryColor),
+                    child: CircularProgressIndicator(strokeWidth: 2, color: context.actionColor),
                   )
-                : const Icon(Icons.refresh_rounded, color: kTextColor),
+                : Icon(Icons.refresh_rounded, color: context.inkColor),
           ),
           Padding(
             padding: const EdgeInsets.only(right: 12, left: 4),
@@ -717,9 +736,9 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
   }
 
   Color _roleLightColor(UserModel? user) {
-    if (user?.isSuperAdmin == true) return const Color(0xFFF3E8FF);
-    if (user?.isAdmin == true) return const Color(0xFFEFF6FF);
-    return const Color(0xFFECFDF5);
+    if (user?.isSuperAdmin == true) return context.adaptiveColor(const Color(0xFFF3E8FF));
+    if (user?.isAdmin == true) return context.adaptiveColor(const Color(0xFFEFF6FF));
+    return context.adaptiveColor(const Color(0xFFECFDF5));
   }
 
   LinearGradient _roleGradient(UserModel? user) {
@@ -772,15 +791,15 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
           children: [
             Container(
               padding: const EdgeInsets.all(2),
-              decoration: const BoxDecoration(
-                color: Colors.white,
+              decoration: BoxDecoration(
+                color: context.panelColor,
                 shape: BoxShape.circle,
               ),
               child: UserAvatar(
                 photoUrl: user?.photoUrl,
                 name: userName,
                 radius: 24,
-                backgroundColor: Colors.white,
+                backgroundColor: context.panelColor,
                 textColor: roleColor,
               ),
             ),
@@ -884,20 +903,20 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         titlePadding: const EdgeInsets.fromLTRB(20, 18, 12, 0),
         title: Row(
           children: [
-            Icon(Icons.badge_outlined, color: roleColor),
+            Icon(Icons.badge_outlined, color: context.adaptiveColor(roleColor)),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 profileLabel,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16.5,
                   fontWeight: FontWeight.bold,
-                  color: kTextColor,
+                  color: context.inkColor,
                 ),
               ),
             ),
@@ -916,7 +935,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: roleColor, width: 2),
+                border: Border.all(color: context.adaptiveColor(roleColor), width: 2),
               ),
               child: UserAvatar(
                 photoUrl: user?.photoUrl,
@@ -928,10 +947,10 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
             Text(
               userName,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
-                color: kTextColor,
+                color: context.inkColor,
               ),
             ),
             const SizedBox(height: 6),
@@ -946,7 +965,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  color: roleColor,
+                  color: context.adaptiveColor(roleColor),
                 ),
               ),
             ),
@@ -955,21 +974,21 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: context.adaptiveColor(const Color(0xFFF8FAFC)),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.email_outlined, size: 16, color: kSecondaryColor),
+                      Icon(Icons.email_outlined, size: 16, color: context.mutedColor),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           userEmail,
-                          style: const TextStyle(fontSize: 12.5, color: kTextColor),
+                          style: TextStyle(fontSize: 12.5, color: context.inkColor),
                         ),
                       ),
                     ],
@@ -977,12 +996,12 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      const Icon(Icons.phone_outlined, size: 16, color: kSecondaryColor),
+                      Icon(Icons.phone_outlined, size: 16, color: context.mutedColor),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           userPhone,
-                          style: const TextStyle(fontSize: 12.5, color: kTextColor),
+                          style: TextStyle(fontSize: 12.5, color: context.inkColor),
                         ),
                       ),
                     ],
@@ -1184,9 +1203,9 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFBEB),
+        color: context.adaptiveColor(const Color(0xFFFFFBEB)),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFFDE68A)),
+        border: Border.all(color: context.adaptiveColor(const Color(0xFFFDE68A))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1196,19 +1215,19 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEF3C7),
+                  color: context.adaptiveColor(const Color(0xFFFEF3C7)),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.notifications_active_outlined, color: Color(0xFFD97706)),
+                child: Icon(Icons.notifications_active_outlined, color: context.adaptiveColor(const Color(0xFFD97706))),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   '${pendingList.length} Pengajuan Barang dari Sales Menunggu Persetujuan',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF92400E),
+                    color: context.adaptiveColor(const Color(0xFF92400E)),
                   ),
                 ),
               ),
@@ -1220,9 +1239,9 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.panelColor,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFFDE68A)),
+                border: Border.all(color: context.adaptiveColor(const Color(0xFFFDE68A))),
               ),
               child: Wrap(
                 spacing: 10,
@@ -1235,16 +1254,16 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                     children: [
                       Text(
                         '${req.namaBarang} • ${req.jenisFullLabel} (${req.qtyDiajukan} ${req.satuan})',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
-                          color: kTextColor,
+                          color: context.inkColor,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         'Oleh: ${req.salesName} (${req.tanggalPengajuan}) — "${req.alasan}"',
-                        style: const TextStyle(fontSize: 11.5, color: kSecondaryColor),
+                        style: TextStyle(fontSize: 11.5, color: context.mutedColor),
                       ),
                     ],
                   ),
@@ -1269,8 +1288,8 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                       const SizedBox(width: 8),
                       OutlinedButton(
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFFB91C1C),
-                          side: const BorderSide(color: Color(0xFFFECACA)),
+                          foregroundColor: context.adaptiveColor(const Color(0xFFB91C1C)),
+                          side: BorderSide(color: context.adaptiveColor(const Color(0xFFFECACA))),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
@@ -1305,9 +1324,9 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
 
         return Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.panelColor,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.03),
@@ -1338,7 +1357,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                         ),
                         child: Icon(
                           Icons.inventory_2_outlined,
-                          color: roleColor,
+                          color: context.adaptiveColor(roleColor),
                           size: 24,
                         ),
                       ),
@@ -1346,10 +1365,10 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                       Flexible(
                         child: Text(
                           isManager ? 'Manajemen Produk' : 'Barang yang Dibawa Sales',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF0F172A),
+                            color: context.adaptiveColor(const Color(0xFF0F172A)),
                           ),
                         ),
                       ),
@@ -1382,8 +1401,8 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                       if (isManager)
                         OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF334155),
-                            side: const BorderSide(color: Color(0xFFCBD5E1)),
+                            foregroundColor: context.adaptiveColor(const Color(0xFF334155)),
+                            side: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                           ),
@@ -1412,18 +1431,18 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                     style: const TextStyle(fontSize: 12.5),
                     decoration: InputDecoration(
                       hintText: 'Cari kode atau nama barang...',
-                      hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                      prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF64748B)),
+                      hintStyle: TextStyle(fontSize: 12, color: context.adaptiveColor(const Color(0xFF94A3B8))),
+                      prefixIcon: Icon(Icons.search, size: 18, color: context.adaptiveColor(const Color(0xFF64748B))),
                       filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
+                      fillColor: context.adaptiveColor(const Color(0xFFF8FAFC)),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                        borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                        borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                       ),
                     ),
                   ),
@@ -1436,15 +1455,15 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                         height: 40,
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
+                          color: context.adaptiveColor(const Color(0xFFF8FAFC)),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                          border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                         ),
                         child: Row(
                           children: [
-                            const Text(
+                            Text(
                               'Kat:',
-                              style: TextStyle(fontSize: 11.5, color: Color(0xFF475569)),
+                              style: TextStyle(fontSize: 11.5, color: context.adaptiveColor(const Color(0xFF475569))),
                             ),
                             const SizedBox(width: 6),
                             Expanded(
@@ -1452,10 +1471,10 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                                 child: DropdownButton<String>(
                                   value: _selectedKategoriFilter,
                                   isExpanded: true,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
-                                    color: Color(0xFF0F172A),
+                                    color: context.adaptiveColor(const Color(0xFF0F172A)),
                                   ),
                                   items: ['Semua', 'Plastik', 'Sembako', 'Minuman', 'Lainnya']
                                       .map((e) => DropdownMenuItem(
@@ -1479,15 +1498,15 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                         height: 40,
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
+                          color: context.adaptiveColor(const Color(0xFFF8FAFC)),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                          border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                         ),
                         child: Row(
                           children: [
-                            const Text(
+                            Text(
                               'Status:',
-                              style: TextStyle(fontSize: 11.5, color: Color(0xFF475569)),
+                              style: TextStyle(fontSize: 11.5, color: context.adaptiveColor(const Color(0xFF475569))),
                             ),
                             const SizedBox(width: 6),
                             Expanded(
@@ -1495,10 +1514,10 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                                 child: DropdownButton<String>(
                                   value: _selectedStatusFilter,
                                   isExpanded: true,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
-                                    color: Color(0xFF0F172A),
+                                    color: context.adaptiveColor(const Color(0xFF0F172A)),
                                   ),
                                   items: ['Semua', 'Aktif', 'Habis', 'Nonaktif']
                                       .map((e) => DropdownMenuItem(
@@ -1533,18 +1552,18 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                         style: const TextStyle(fontSize: 12.5),
                         decoration: InputDecoration(
                           hintText: 'Cari kode atau nama barang...',
-                          hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                          prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF64748B)),
+                          hintStyle: TextStyle(fontSize: 12, color: context.adaptiveColor(const Color(0xFF94A3B8))),
+                          prefixIcon: Icon(Icons.search, size: 18, color: context.adaptiveColor(const Color(0xFF64748B))),
                           filled: true,
-                          fillColor: const Color(0xFFF8FAFC),
+                          fillColor: context.adaptiveColor(const Color(0xFFF8FAFC)),
                           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                            borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                            borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                           ),
                         ),
                       ),
@@ -1552,26 +1571,26 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text(
+                        Text(
                           'Kategori:',
-                          style: TextStyle(fontSize: 12, color: Color(0xFF475569)),
+                          style: TextStyle(fontSize: 12, color: context.adaptiveColor(const Color(0xFF475569))),
                         ),
                         const SizedBox(width: 6),
                         Container(
                           height: 40,
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
+                            color: context.adaptiveColor(const Color(0xFFF8FAFC)),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                           ),
                           child: DropdownButtonHideUnderline(
                             child: DropdownButton<String>(
                               value: _selectedKategoriFilter,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF0F172A),
+                                color: context.adaptiveColor(const Color(0xFF0F172A)),
                               ),
                               items: ['Semua', 'Plastik', 'Sembako', 'Minuman', 'Lainnya']
                                   .map((e) => DropdownMenuItem(value: e, child: Text(e)))
@@ -1587,26 +1606,26 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text(
+                        Text(
                           'Status:',
-                          style: TextStyle(fontSize: 12, color: Color(0xFF475569)),
+                          style: TextStyle(fontSize: 12, color: context.adaptiveColor(const Color(0xFF475569))),
                         ),
                         const SizedBox(width: 6),
                         Container(
                           height: 40,
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
+                            color: context.adaptiveColor(const Color(0xFFF8FAFC)),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                           ),
                           child: DropdownButtonHideUnderline(
                             child: DropdownButton<String>(
                               value: _selectedStatusFilter,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF0F172A),
+                                color: context.adaptiveColor(const Color(0xFF0F172A)),
                               ),
                               items: ['Semua', 'Aktif', 'Habis', 'Nonaktif']
                                   .map((e) => DropdownMenuItem(value: e, child: Text(e)))
@@ -1629,53 +1648,53 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
+                    color: context.adaptiveColor(const Color(0xFFF8FAFC)),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                   ),
                   child: Row(
                     children: [
-                      const SizedBox(
+                      SizedBox(
                         width: 52,
                         child: Text(
                           'Foto',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF475569),
+                            color: context.adaptiveColor(const Color(0xFF475569)),
                           ),
                         ),
                       ),
-                      const Expanded(
+                      Expanded(
                         flex: 3,
                         child: Text(
                           'Kode Barang',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF475569),
+                            color: context.adaptiveColor(const Color(0xFF475569)),
                           ),
                         ),
                       ),
-                      const Expanded(
+                      Expanded(
                         flex: 4,
                         child: Text(
                           'Nama Barang',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF475569),
+                            color: context.adaptiveColor(const Color(0xFF475569)),
                           ),
                         ),
                       ),
-                      const Expanded(
+                      Expanded(
                         flex: 2,
                         child: Text(
                           'Satuan',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF475569),
+                            color: context.adaptiveColor(const Color(0xFF475569)),
                           ),
                         ),
                       ),
@@ -1683,25 +1702,25 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                         flex: 2,
                         child: Text(
                           isManager ? 'Stok Gudang' : 'Stok Dibawa',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF475569),
+                            color: context.adaptiveColor(const Color(0xFF475569)),
                           ),
                         ),
                       ),
-                      const Expanded(
+                      Expanded(
                         flex: 2,
                         child: Text(
                           'Status',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF475569),
+                            color: context.adaptiveColor(const Color(0xFF475569)),
                           ),
                         ),
                       ),
-                      const SizedBox(
+                      SizedBox(
                         width: 112,
                         child: Text(
                           'Aksi',
@@ -1709,7 +1728,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF475569),
+                            color: context.adaptiveColor(const Color(0xFF475569)),
                           ),
                         ),
                       ),
@@ -1727,7 +1746,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                       isManager
                           ? 'Tidak ada produk yang sesuai dengan filter pencarian.'
                           : 'Belum ada barang yang dibawa Sales pada filter ini.',
-                      style: const TextStyle(color: kSecondaryColor, fontSize: 13),
+                      style: TextStyle(color: context.mutedColor, fontSize: 13),
                     ),
                   ),
                 )
@@ -1747,7 +1766,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: filteredProducts.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                  separatorBuilder: (_, __) => Divider(height: 1, color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                   itemBuilder: (context, index) {
                     final item = filteredProducts[index];
                     return _buildProductRow(item, isManager);
@@ -1755,7 +1774,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                 ),
 
               const SizedBox(height: 16),
-              const Divider(height: 1, color: Color(0xFFE2E8F0)),
+              Divider(height: 1, color: context.adaptiveColor(const Color(0xFFE2E8F0))),
               const SizedBox(height: 12),
 
               // Footer Pagination: "Menampilkan 1 - 4 dari 4 data" + < < 1 > >
@@ -1769,7 +1788,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                     filteredProducts.isEmpty
                         ? 'Menampilkan 0 data'
                         : 'Menampilkan 1 - ${filteredProducts.length} dari ${_products.length} data',
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                    style: TextStyle(fontSize: 12, color: context.adaptiveColor(const Color(0xFF64748B))),
                   ),
                   Row(
                     mainAxisSize: MainAxisSize.min,
@@ -1801,7 +1820,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Row(
           children: [
@@ -1819,11 +1838,11 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                 children: [
                   Text(
                     item.namaBarang,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kTextColor),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.inkColor),
                   ),
                   Text(
                     '${item.kodeBarang} • ${item.kategori}',
-                    style: const TextStyle(fontSize: 12, color: kSecondaryColor),
+                    style: TextStyle(fontSize: 12, color: context.mutedColor),
                   ),
                 ],
               ),
@@ -1847,11 +1866,11 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
             const SizedBox(height: 6),
             _detailRow('Status', statusText),
             const SizedBox(height: 10),
-            const Text('Deskripsi:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: kSecondaryColor)),
+            Text('Deskripsi:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: context.mutedColor)),
             const SizedBox(height: 4),
             Text(
               item.deskripsi.isNotEmpty ? item.deskripsi : 'Tidak ada deskripsi tambahan.',
-              style: const TextStyle(fontSize: 13, color: kTextColor, height: 1.4),
+              style: TextStyle(fontSize: 13, color: context.inkColor, height: 1.4),
             ),
           ],
         ),
@@ -1869,8 +1888,8 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(fontSize: 12.5, color: kSecondaryColor)),
-        Text(val, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: kTextColor)),
+        Text(label, style: TextStyle(fontSize: 12.5, color: context.mutedColor)),
+        Text(val, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: context.inkColor)),
       ],
     );
   }
@@ -1899,22 +1918,22 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
     Color badgeBg;
     Color badgeFg;
     if (status == 'Aktif' || status == 'Dibawa') {
-      badgeBg = const Color(0xFFDCFCE7);
+      badgeBg = context.adaptiveColor(const Color(0xFFDCFCE7));
       badgeFg = const Color(0xFF15803D);
     } else if (status == 'Habis') {
-      badgeBg = const Color(0xFFFEE2E2);
+      badgeBg = context.adaptiveColor(const Color(0xFFFEE2E2));
       badgeFg = const Color(0xFFDC2626);
     } else {
-      badgeBg = const Color(0xFFF1F5F9);
+      badgeBg = context.adaptiveColor(const Color(0xFFF1F5F9));
       badgeFg = const Color(0xFF64748B);
     }
 
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: context.adaptiveColor(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1939,16 +1958,16 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: context.panelColor,
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: const Color(0xFFCBD5E1)),
+                            border: Border.all(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
                           ),
                           child: Text(
                             item.kodeBarang,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF334155),
+                              color: context.adaptiveColor(const Color(0xFF334155)),
                             ),
                           ),
                         ),
@@ -1973,19 +1992,19 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                     const SizedBox(height: 5),
                     Text(
                       item.namaBarang,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF1D4ED8),
+                        color: context.adaptiveColor(const Color(0xFF1D4ED8)),
                       ),
                     ),
                     const SizedBox(height: 3),
                     Text(
                       '${item.kategori} • ${item.formattedHarga} / ${item.satuan}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF047857),
+                        color: context.adaptiveColor(const Color(0xFF047857)),
                       ),
                     ),
                   ],
@@ -1996,7 +2015,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                   width: 28,
                   height: 28,
                   child: PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_vert, size: 18, color: Color(0xFF64748B)),
+                    icon: Icon(Icons.more_vert, size: 18, color: context.adaptiveColor(const Color(0xFF64748B))),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                     onSelected: (val) {
@@ -2011,23 +2030,23 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                       }
                     },
                     itemBuilder: (ctx) => [
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'add_stock',
                         child: Row(
                           children: [
-                            Icon(Icons.add_box_outlined, size: 18, color: Color(0xFF15803D)),
-                            SizedBox(width: 8),
-                            Text('Tambah Stok Gudang / Sales'),
+                            Icon(Icons.add_box_outlined, size: 18, color: context.adaptiveColor(const Color(0xFF15803D))),
+                            const SizedBox(width: 8),
+                            const Text('Tambah Stok Gudang / Sales'),
                           ],
                         ),
                       ),
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'edit',
                         child: Row(
                           children: [
-                            Icon(Icons.edit_outlined, size: 18, color: Color(0xFF1D4ED8)),
-                            SizedBox(width: 8),
-                            Text('Edit Produk'),
+                            Icon(Icons.edit_outlined, size: 18, color: context.adaptiveColor(const Color(0xFF1D4ED8))),
+                            const SizedBox(width: 8),
+                            const Text('Edit Produk'),
                           ],
                         ),
                       ),
@@ -2064,9 +2083,9 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.panelColor,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
             ),
             child: Row(
               children: [
@@ -2075,23 +2094,23 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Stok Gudang',
-                          style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
+                          style: TextStyle(fontSize: 10.5, color: context.adaptiveColor(const Color(0xFF64748B))),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           '${item.stokGudang} ${item.satuan}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF0F172A),
+                            color: context.adaptiveColor(const Color(0xFF0F172A)),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  Container(width: 1, height: 26, color: const Color(0xFFE2E8F0)),
+                  Container(width: 1, height: 26, color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                   const SizedBox(width: 10),
                 ],
                 Expanded(
@@ -2100,15 +2119,15 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                     children: [
                       Text(
                         isManager ? 'Stok di Sales' : 'Stok Dibawa Sales',
-                        style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
+                        style: TextStyle(fontSize: 10.5, color: context.adaptiveColor(const Color(0xFF64748B))),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         '${item.stokSales} ${item.satuan}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF15803D),
+                          color: context.adaptiveColor(const Color(0xFF15803D)),
                         ),
                       ),
                     ],
@@ -2118,8 +2137,8 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                   height: 30,
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF1D4ED8),
-                      side: const BorderSide(color: Color(0xFF93C5FD)),
+                      foregroundColor: context.adaptiveColor(const Color(0xFF1D4ED8)),
+                      side: BorderSide(color: context.adaptiveColor(const Color(0xFF93C5FD))),
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -2149,13 +2168,13 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
     Color badgeBg;
     Color badgeFg;
     if (status == 'Aktif' || status == 'Dibawa') {
-      badgeBg = const Color(0xFFDCFCE7);
+      badgeBg = context.adaptiveColor(const Color(0xFFDCFCE7));
       badgeFg = const Color(0xFF15803D);
     } else if (status == 'Habis') {
-      badgeBg = const Color(0xFFFEE2E2);
+      badgeBg = context.adaptiveColor(const Color(0xFFFEE2E2));
       badgeFg = const Color(0xFFDC2626);
     } else {
-      badgeBg = const Color(0xFFF1F5F9);
+      badgeBg = context.adaptiveColor(const Color(0xFFF1F5F9));
       badgeFg = const Color(0xFF64748B);
     }
 
@@ -2183,10 +2202,10 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
             flex: 3,
             child: Text(
               item.kodeBarang,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF334155),
+                color: context.adaptiveColor(const Color(0xFF334155)),
               ),
             ),
           ),
@@ -2200,18 +2219,18 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
               children: [
                 Text(
                   item.namaBarang,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF1D4ED8),
+                    color: context.adaptiveColor(const Color(0xFF1D4ED8)),
                   ),
                 ),
                 Text(
                   '${item.kategori} • ${item.formattedHarga}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF047857),
+                    color: context.adaptiveColor(const Color(0xFF047857)),
                   ),
                 ),
               ],
@@ -2223,9 +2242,9 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
             flex: 2,
             child: Text(
               item.satuan,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
-                color: Color(0xFF334155),
+                color: context.adaptiveColor(const Color(0xFF334155)),
               ),
             ),
           ),
@@ -2238,7 +2257,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.bold,
-                color: isManager ? const Color(0xFF0F172A) : const Color(0xFF15803D),
+                color: isManager ? context.adaptiveColor(const Color(0xFF0F172A)) : context.adaptiveColor(const Color(0xFF15803D)),
               ),
             ),
           ),
@@ -2279,8 +2298,8 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                     height: 30,
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF1D4ED8),
-                        side: const BorderSide(color: Color(0xFF93C5FD)),
+                        foregroundColor: context.adaptiveColor(const Color(0xFF1D4ED8)),
+                        side: BorderSide(color: context.adaptiveColor(const Color(0xFF93C5FD))),
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -2301,7 +2320,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                       width: 28,
                       height: 28,
                       child: PopupMenuButton<String>(
-                        icon: const Icon(Icons.more_vert, size: 18, color: Color(0xFF64748B)),
+                        icon: Icon(Icons.more_vert, size: 18, color: context.adaptiveColor(const Color(0xFF64748B))),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                         onSelected: (val) {
@@ -2316,23 +2335,23 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                           }
                         },
                         itemBuilder: (ctx) => [
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'add_stock',
                             child: Row(
                               children: [
-                                Icon(Icons.add_box_outlined, size: 18, color: Color(0xFF15803D)),
-                                SizedBox(width: 8),
-                                Text('Tambah Stok Gudang / Sales'),
+                                Icon(Icons.add_box_outlined, size: 18, color: context.adaptiveColor(const Color(0xFF15803D))),
+                                const SizedBox(width: 8),
+                                const Text('Tambah Stok Gudang / Sales'),
                               ],
                             ),
                           ),
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'edit',
                             child: Row(
                               children: [
-                                Icon(Icons.edit_outlined, size: 18, color: Color(0xFF1D4ED8)),
-                                SizedBox(width: 8),
-                                Text('Edit Produk'),
+                                Icon(Icons.edit_outlined, size: 18, color: context.adaptiveColor(const Color(0xFF1D4ED8))),
+                                const SizedBox(width: 8),
+                                const Text('Edit Produk'),
                               ],
                             ),
                           ),
@@ -2379,10 +2398,10 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
       height: 28,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: active ? const Color(0xFF1D4ED8) : Colors.white,
+        color: active ? const Color(0xFF1D4ED8) : context.panelColor,
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
-          color: active ? const Color(0xFF1D4ED8) : const Color(0xFFE2E8F0),
+          color: active ? const Color(0xFF1D4ED8) : context.adaptiveColor(const Color(0xFFE2E8F0)),
         ),
       ),
       child: label != null
@@ -2391,13 +2410,13 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
-                color: active ? Colors.white : const Color(0xFF475569),
+                color: active ? Colors.white : context.adaptiveColor(const Color(0xFF475569)),
               ),
             )
           : Icon(
               icon,
               size: 15,
-              color: const Color(0xFF94A3B8),
+              color: context.adaptiveColor(const Color(0xFF94A3B8)),
             ),
     );
   }
@@ -2413,9 +2432,9 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.panelColor,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
@@ -2441,25 +2460,25 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                     children: [
                       Text(
                         isEditing ? 'Edit Barang (${_editingProduct!.kodeBarang})' : 'Tambah Barang',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 16.5,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF0F172A),
+                          color: context.adaptiveColor(const Color(0xFF0F172A)),
                         ),
                       ),
                       if (isEditing)
                         TextButton(
                           onPressed: _prepareFormForNewProduct,
-                          child: const Text(
+                          child: Text(
                             'Reset ke Baru',
-                            style: TextStyle(fontSize: 11.5, color: Color(0xFF1D4ED8)),
+                            style: TextStyle(fontSize: 11.5, color: context.adaptiveColor(const Color(0xFF1D4ED8))),
                           ),
                         ),
                     ],
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, size: 20, color: Color(0xFF64748B)),
+                  icon: Icon(Icons.close, size: 20, color: context.adaptiveColor(const Color(0xFF64748B))),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                   onPressed: () {
@@ -2471,7 +2490,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
               ],
             ),
             const SizedBox(height: 10),
-            const Divider(height: 1, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, color: context.adaptiveColor(const Color(0xFFE2E8F0))),
             const SizedBox(height: 16),
 
             // 2-Column Form Layout persis sesuai gambar (Kode Barang, Nama Barang, Deskripsi, Kategori/Satuan di kiri | Stok Gudang, Foto Produk, Status di kanan)
@@ -2552,13 +2571,13 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Kode Barang *
-        const Row(
+        Row(
           children: [
             Text(
               'Kode Barang ',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: context.adaptiveColor(const Color(0xFF1E293B))),
             ),
-            Text('*', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+            const Text('*', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
           ],
         ),
         const SizedBox(height: 6),
@@ -2568,15 +2587,15 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
           decoration: InputDecoration(
             hintText: 'BRG-004',
             filled: true,
-            fillColor: Colors.white,
+            fillColor: context.panelColor,
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+              borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+              borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
             ),
           ),
           validator: (v) => (v == null || v.trim().isEmpty) ? 'Kode barang wajib diisi' : null,
@@ -2585,13 +2604,13 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
         const SizedBox(height: 14),
 
         // Nama Barang *
-        const Row(
+        Row(
           children: [
             Text(
               'Nama Barang ',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: context.adaptiveColor(const Color(0xFF1E293B))),
             ),
-            Text('*', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+            const Text('*', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
           ],
         ),
         const SizedBox(height: 6),
@@ -2605,15 +2624,15 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
           decoration: InputDecoration(
             hintText: 'Plastik Kresek 1kg',
             filled: true,
-            fillColor: Colors.white,
+            fillColor: context.panelColor,
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+              borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+              borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
             ),
           ),
           validator: (v) => (v == null || v.trim().isEmpty) ? 'Nama barang wajib diisi' : null,
@@ -2622,9 +2641,9 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
         const SizedBox(height: 14),
 
         // Deskripsi
-        const Text(
+        Text(
           'Deskripsi',
-          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: context.adaptiveColor(const Color(0xFF1E293B))),
         ),
         const SizedBox(height: 6),
         TextFormField(
@@ -2634,15 +2653,15 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
           decoration: InputDecoration(
             hintText: 'Plastik kresek untuk kebutuhan toko.',
             filled: true,
-            fillColor: Colors.white,
+            fillColor: context.panelColor,
             contentPadding: const EdgeInsets.all(12),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+              borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+              borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
             ),
           ),
         ),
@@ -2650,13 +2669,13 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
         const SizedBox(height: 14),
 
         // Kategori / Satuan *
-        const Row(
+        Row(
           children: [
             Text(
               'Kategori / Satuan ',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: context.adaptiveColor(const Color(0xFF1E293B))),
             ),
-            Text('*', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+            const Text('*', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
           ],
         ),
         const SizedBox(height: 6),
@@ -2669,15 +2688,15 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                 isExpanded: true,
                 decoration: InputDecoration(
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: context.panelColor,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                    borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                    borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
                   ),
                 ),
                 items: ['Pack', 'Botol', 'Pcs', 'Dus', 'Karton', 'Box', 'Kg']
@@ -2699,15 +2718,15 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                 isExpanded: true,
                 decoration: InputDecoration(
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: context.panelColor,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                    borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                    borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
                   ),
                 ),
                 items: ['Plastik', 'Sembako', 'Minuman', 'Lainnya']
@@ -2732,13 +2751,13 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Stok Gudang *
-        const Row(
+        Row(
           children: [
             Text(
               'Stok Gudang ',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: context.adaptiveColor(const Color(0xFF1E293B))),
             ),
-            Text('*', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+            const Text('*', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
           ],
         ),
         const SizedBox(height: 6),
@@ -2749,15 +2768,15 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
           decoration: InputDecoration(
             hintText: '50',
             filled: true,
-            fillColor: Colors.white,
+            fillColor: context.panelColor,
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+              borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+              borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
             ),
           ),
           validator: (v) {
@@ -2769,10 +2788,30 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
 
         const SizedBox(height: 14),
 
+        if (_editingProduct == null && context.read<AuthProvider>().currentUser?.isManager == true) ...[
+          TextFormField(
+            controller: _modalCtrl,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Modal barang per unit (Rp)',
+              hintText: 'Contoh 12000',
+              helperText: 'Harga beli untuk menghitung profit',
+              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              border: OutlineInputBorder(),
+            ),
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) return null;
+              final cost = int.tryParse(value.trim());
+              return cost == null || cost <= 0 || cost > 9999999999999
+                  ? 'Masukkan nominal rupiah positif' : null;
+            },
+          ),
+          const SizedBox(height: 14),
+        ],
         // Foto Produk
-        const Text(
+        Text(
           'Foto Produk',
-          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: context.adaptiveColor(const Color(0xFF1E293B))),
         ),
         const SizedBox(height: 6),
         Row(
@@ -2793,35 +2832,35 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                   constraints: const BoxConstraints(minHeight: 86),
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
+                    color: context.adaptiveColor(const Color(0xFFF8FAFC)),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: const Color(0xFF93C5FD),
+                      color: context.adaptiveColor(const Color(0xFF93C5FD)),
                       style: BorderStyle.solid,
                     ),
                   ),
-                  child: const Column(
+                  child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.cloud_upload_outlined, size: 22, color: Color(0xFF1D4ED8)),
-                      SizedBox(height: 4),
+                      Icon(Icons.cloud_upload_outlined, size: 22, color: context.adaptiveColor(const Color(0xFF1D4ED8))),
+                      const SizedBox(height: 4),
                       Text(
                         'Klik untuk upload foto\natau drag & drop',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 10,
-                          color: Color(0xFF475569),
+                          color: context.adaptiveColor(const Color(0xFF475569)),
                           height: 1.2,
                         ),
                       ),
-                      SizedBox(height: 2),
+                      const SizedBox(height: 2),
                       Text(
                         'Format: JPG, PNG (Max. 2MB)',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 9.5,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF1D4ED8),
+                          color: context.adaptiveColor(const Color(0xFF1D4ED8)),
                         ),
                       ),
                     ],
@@ -2835,13 +2874,13 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
         const SizedBox(height: 18),
 
         // Status * (Toggle Switch Aktif)
-        const Row(
+        Row(
           children: [
             Text(
               'Status ',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: context.adaptiveColor(const Color(0xFF1E293B))),
             ),
-            Text('*', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+            const Text('*', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
           ],
         ),
         const SizedBox(height: 6),
@@ -2859,10 +2898,10 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
             const SizedBox(width: 4),
             Text(
               _formIsActive ? 'Aktif' : 'Nonaktif',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF0F172A),
+                color: context.adaptiveColor(const Color(0xFF0F172A)),
               ),
             ),
           ],

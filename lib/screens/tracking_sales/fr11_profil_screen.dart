@@ -162,24 +162,24 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: context.panelColor,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
           titlePadding: const EdgeInsets.fromLTRB(22, 20, 22, 8),
           contentPadding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
           actionsPadding: const EdgeInsets.fromLTRB(22, 0, 22, 18),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.camera_alt_rounded, color: kPrimaryColor, size: 22),
-              SizedBox(width: 10),
+              Icon(Icons.camera_alt_rounded, color: context.actionColor, size: 22),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   'Ambil Foto Menggunakan :',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: kTextColor,
+                    color: context.inkColor,
                   ),
                 ),
               ),
@@ -200,9 +200,9 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
+                    color: context.adaptiveColor(const Color(0xFFF8FAFC)),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                   ),
                   child: Row(
                     children: [
@@ -212,20 +212,20 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                           color: kPrimaryColor.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.camera_alt_outlined, color: kPrimaryColor, size: 22),
+                        child: Icon(Icons.camera_alt_outlined, color: context.actionColor, size: 22),
                       ),
                       const SizedBox(width: 14),
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Kamera',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: kTextColor,
+                            color: context.inkColor,
                           ),
                         ),
                       ),
-                      const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8)),
+                      Icon(Icons.chevron_right_rounded, color: context.adaptiveColor(const Color(0xFF94A3B8))),
                     ],
                   ),
                 ),
@@ -242,9 +242,9 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
+                    color: context.adaptiveColor(const Color(0xFFF8FAFC)),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                   ),
                   child: Row(
                     children: [
@@ -254,20 +254,20 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                           color: kPrimaryColor.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.photo_library_outlined, color: kPrimaryColor, size: 22),
+                        child: Icon(Icons.photo_library_outlined, color: context.actionColor, size: 22),
                       ),
                       const SizedBox(width: 14),
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Foto',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: kTextColor,
+                            color: context.inkColor,
                           ),
                         ),
                       ),
-                      const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8)),
+                      Icon(Icons.chevron_right_rounded, color: context.adaptiveColor(const Color(0xFF94A3B8))),
                     ],
                   ),
                 ),
@@ -279,8 +279,8 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
               width: double.infinity,
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: kSecondaryColor,
-                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                  foregroundColor: context.mutedColor,
+                  side: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -376,7 +376,7 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: [
@@ -384,7 +384,7 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
             const SizedBox(width: 10),
             Text(
               user.isSales ? 'Tautkan Akun Google Sales' : 'Tautkan Akun Google',
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: kTextColor),
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: context.inkColor),
             ),
           ],
         ),
@@ -396,7 +396,7 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
               user.isSales
                   ? 'Sebagai Sales Lapangan, tautkan akun Gmail agar dapat masuk dengan satu ketukan tanpa mengetik password setiap waktu.'
                   : 'Masukkan email Google (Gmail) yang ingin Anda tautkan dengan akun CV Maju Bersama:',
-              style: const TextStyle(fontSize: 13, color: kTextColor, height: 1.4),
+              style: TextStyle(fontSize: 13, color: context.inkColor, height: 1.4),
             ),
             const SizedBox(height: 14),
             TextField(
@@ -405,7 +405,7 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
               decoration: InputDecoration(
                 labelText: 'Email Akun Google (Gmail)',
                 hintText: 'nama.sales@gmail.com',
-                prefixIcon: const Icon(Icons.email_outlined, color: kPrimaryColor),
+                prefixIcon: Icon(Icons.email_outlined, color: context.actionColor),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
               ),
             ),
@@ -416,7 +416,7 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                side: const BorderSide(color: Color(0xFFCBD5E1)),
+                side: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
               ),
               onPressed: () async {
                 try {
@@ -435,9 +435,9 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                 }
               },
               icon: SvgPicture.asset('assets/icons/google-icon.svg', width: 16, height: 16),
-              label: const Text(
+              label: Text(
                 'Pilih Akun Google Asli (Dialog Google)',
-                style: TextStyle(fontSize: 12, color: kTextColor, fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: 12, color: context.inkColor, fontWeight: FontWeight.w600),
               ),
             ),
             const SizedBox(height: 8),
@@ -449,11 +449,11 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Row(
                   children: [
-                    const Icon(Icons.touch_app_outlined, size: 14, color: kPrimaryColor),
+                    Icon(Icons.touch_app_outlined, size: 14, color: context.actionColor),
                     const SizedBox(width: 6),
                     Text(
                       'Gunakan email saat ini (${user.email})',
-                      style: const TextStyle(fontSize: 11.5, color: kPrimaryColor, fontWeight: FontWeight.w600),
+                      style: TextStyle(fontSize: 11.5, color: context.actionColor, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
@@ -464,7 +464,7 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx),
-            child: const Text('Batal', style: TextStyle(color: kSecondaryColor)),
+            child: Text('Batal', style: TextStyle(color: context.mutedColor)),
           ),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
@@ -523,23 +523,23 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.link_off_rounded, color: Colors.redAccent, size: 24),
-            SizedBox(width: 8),
-            Text('Putuskan Tautan Google', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: kTextColor)),
+            const Icon(Icons.link_off_rounded, color: Colors.redAccent, size: 24),
+            const SizedBox(width: 8),
+            Text('Putuskan Tautan Google', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: context.inkColor)),
           ],
         ),
-        content: const Text(
+        content: Text(
           'Apakah Anda yakin ingin memutuskan tautan akun Google? Anda tetap dapat masuk menggunakan email dan password biasa.',
-          style: TextStyle(fontSize: 13, color: kTextColor, height: 1.4),
+          style: TextStyle(fontSize: 13, color: context.inkColor, height: 1.4),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx),
-            child: const Text('Batal', style: TextStyle(color: kSecondaryColor)),
+            child: Text('Batal', style: TextStyle(color: context.mutedColor)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -586,23 +586,23 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.logout_rounded, color: Colors.redAccent, size: 22),
-            SizedBox(width: 8),
-            Text('Konfirmasi Keluar', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kTextColor)),
+            const Icon(Icons.logout_rounded, color: Colors.redAccent, size: 22),
+            const SizedBox(width: 8),
+            Text('Konfirmasi Keluar', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: context.inkColor)),
           ],
         ),
-        content: const Text(
+        content: Text(
           'Apakah Anda yakin ingin keluar dari sesi akun ini?',
-          style: TextStyle(fontSize: 14, color: kTextColor),
+          style: TextStyle(fontSize: 14, color: context.inkColor),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Batal', style: TextStyle(color: kSecondaryColor)),
+            child: Text('Batal', style: TextStyle(color: context.mutedColor)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -650,37 +650,37 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
 
     if (isOwnerRole) {
       roleColor = const Color(0xFF6B21A8); // Deep Royal Purple
-      roleBgColor = const Color(0xFFF3E8FF);
+      roleBgColor = context.adaptiveColor(const Color(0xFFF3E8FF));
       roleIcon = Icons.military_tech_rounded;
       roleLabel = 'Owner / Superadmin';
     } else if (isAdminRole) {
       roleColor = const Color(0xFF1D4ED8); // Classic Sapphire Blue
-      roleBgColor = const Color(0xFFEFF6FF);
+      roleBgColor = context.adaptiveColor(const Color(0xFFEFF6FF));
       roleIcon = Icons.admin_panel_settings_rounded;
       roleLabel = 'Administrator';
     } else {
       // Sales Lapangan
       roleColor = const Color(0xFF047857); // Deep Emerald Teal
-      roleBgColor = const Color(0xFFECFDF5);
+      roleBgColor = context.adaptiveColor(const Color(0xFFECFDF5));
       roleIcon = Icons.badge_rounded;
       roleLabel = 'Sales Lapangan';
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: context.adaptiveColor(const Color(0xFFF8FAFC)),
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'Profil Akun',
           style: TextStyle(
-            color: Color(0xFF0F172A),
+            color: context.adaptiveColor(const Color(0xFF0F172A)),
             fontWeight: FontWeight.w700,
             fontSize: 18,
           ),
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         elevation: 0,
         centerTitle: false,
-        iconTheme: const IconThemeData(color: Color(0xFF0F172A)),
+        iconTheme: IconThemeData(color: context.adaptiveColor(const Color(0xFF0F172A))),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
@@ -693,9 +693,9 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
             Container(
               width: double.infinity,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.panelColor,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                 boxShadow: [
                   BoxShadow(
                     color: const Color(0xFF0F172A).withValues(alpha: 0.04),
@@ -769,7 +769,7 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                               child: Container(
                                 padding: const EdgeInsets.all(4),
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                                  color: context.panelColor,
                                   shape: BoxShape.circle,
                                   boxShadow: [
                                     BoxShadow(
@@ -797,7 +797,7 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                                 decoration: BoxDecoration(
                                   color: kPrimaryColor,
                                   shape: BoxShape.circle,
-                                  border: Border.all(color: Colors.white, width: 2),
+                                  border: Border.all(color: context.panelColor, width: 2),
                                   boxShadow: [
                                     BoxShadow(
                                       color: Colors.black.withValues(alpha: 0.15),
@@ -822,10 +822,10 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                           child: Text(
                             displayName,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFF0F172A),
+                              color: context.adaptiveColor(const Color(0xFF0F172A)),
                               letterSpacing: -0.3,
                             ),
                           ),
@@ -843,12 +843,12 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(roleIcon, size: 14, color: roleColor),
+                              Icon(roleIcon, size: 14, color: context.adaptiveColor(roleColor)),
                               const SizedBox(width: 6),
                               Text(
                                 roleLabel,
                                 style: TextStyle(
-                                  color: roleColor,
+                                  color: context.adaptiveColor(roleColor),
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -868,24 +868,24 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
             // ============================================================
             // SEKSI 1: INFORMASI DATA PRIBADI
             // ============================================================
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
               child: Text(
                 'INFORMASI PRIBADI',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.8,
-                  color: Color(0xFF64748B),
+                  color: context.adaptiveColor(const Color(0xFF64748B)),
                 ),
               ),
             ),
             const SizedBox(height: 6),
             Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.panelColor,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
               ),
               child: Column(
                 children: [
@@ -893,47 +893,47 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                     leading: Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
+                        color: context.adaptiveColor(const Color(0xFFF1F5F9)),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.email_outlined, color: kPrimaryColor, size: 20),
+                      child: Icon(Icons.email_outlined, color: context.actionColor, size: 20),
                     ),
-                    title: const Text('Email Akun', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                    title: Text('Email Akun', style: TextStyle(fontSize: 11, color: context.adaptiveColor(const Color(0xFF64748B)))),
                     subtitle: Text(
                       displayEmail,
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: context.adaptiveColor(const Color(0xFF0F172A))),
                     ),
                   ),
-                  const Divider(height: 1, indent: 56, endIndent: 16, color: Color(0xFFF1F5F9)),
+                  Divider(height: 1, indent: 56, endIndent: 16, color: context.adaptiveColor(const Color(0xFFF1F5F9))),
                   ListTile(
                     leading: Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
+                        color: context.adaptiveColor(const Color(0xFFF1F5F9)),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.phone_outlined, color: kPrimaryColor, size: 20),
+                      child: Icon(Icons.phone_outlined, color: context.actionColor, size: 20),
                     ),
-                    title: const Text('Nomor Handphone', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                    title: Text('Nomor Handphone', style: TextStyle(fontSize: 11, color: context.adaptiveColor(const Color(0xFF64748B)))),
                     subtitle: Text(
                       displayPhone,
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: context.adaptiveColor(const Color(0xFF0F172A))),
                     ),
                   ),
-                  const Divider(height: 1, indent: 56, endIndent: 16, color: Color(0xFFF1F5F9)),
+                  Divider(height: 1, indent: 56, endIndent: 16, color: context.adaptiveColor(const Color(0xFFF1F5F9))),
                   ListTile(
                     leading: Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFECFDF5),
+                        color: context.adaptiveColor(const Color(0xFFECFDF5)),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.verified_user_outlined, color: Color(0xFF047857), size: 20),
+                      child: Icon(Icons.verified_user_outlined, color: context.adaptiveColor(const Color(0xFF047857)), size: 20),
                     ),
-                    title: const Text('Status Keaktifan Akun', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
-                    subtitle: const Text(
+                    title: Text('Status Keaktifan Akun', style: TextStyle(fontSize: 11, color: context.adaptiveColor(const Color(0xFF64748B)))),
+                    subtitle: Text(
                       'Aktif & Terverifikasi',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF047857)),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: context.adaptiveColor(const Color(0xFF047857))),
                     ),
                   ),
                 ],
@@ -945,27 +945,27 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
             // ============================================================
             // SEKSI 2: INTEGRASI AKUN GOOGLE (GMAIL)
             // ============================================================
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
               child: Text(
                 'KEAMANAN & INTEGRASI',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.8,
-                  color: Color(0xFF64748B),
+                  color: context.adaptiveColor(const Color(0xFF64748B)),
                 ),
               ),
             ),
             const SizedBox(height: 6),
             Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.panelColor,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: user?.googleId != null
-                      ? const Color(0xFFBBF7D0)
-                      : const Color(0xFFE2E8F0),
+                      ? context.adaptiveColor(const Color(0xFFBBF7D0))
+                      : context.adaptiveColor(const Color(0xFFE2E8F0)),
                 ),
               ),
               padding: const EdgeInsets.all(16),
@@ -983,20 +983,20 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                       Expanded(
                         child: Text(
                           isSalesRole ? 'Tautan Akun Google Sales' : 'Akun Google (Gmail)',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F172A),
+                            color: context.adaptiveColor(const Color(0xFF0F172A)),
                           ),
                         ),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: user?.googleId != null ? const Color(0xFFECFDF5) : const Color(0xFFFFFBEB),
+                          color: user?.googleId != null ? context.adaptiveColor(const Color(0xFFECFDF5)) : context.adaptiveColor(const Color(0xFFFFFBEB)),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: user?.googleId != null ? const Color(0xFFA7F3D0) : const Color(0xFFFDE68A),
+                            color: user?.googleId != null ? context.adaptiveColor(const Color(0xFFA7F3D0)) : context.adaptiveColor(const Color(0xFFFDE68A)),
                           ),
                         ),
                         child: Row(
@@ -1005,7 +1005,7 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                             Icon(
                               user?.googleId != null ? Icons.check_circle_rounded : Icons.info_outline_rounded,
                               size: 12,
-                              color: user?.googleId != null ? const Color(0xFF047857) : const Color(0xFFB45309),
+                              color: user?.googleId != null ? context.adaptiveColor(const Color(0xFF047857)) : context.adaptiveColor(const Color(0xFFB45309)),
                             ),
                             const SizedBox(width: 4),
                             Text(
@@ -1013,7 +1013,7 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: user?.googleId != null ? const Color(0xFF047857) : const Color(0xFFB45309),
+                                color: user?.googleId != null ? context.adaptiveColor(const Color(0xFF047857)) : context.adaptiveColor(const Color(0xFFB45309)),
                               ),
                             ),
                           ],
@@ -1026,7 +1026,7 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                     user?.googleId != null
                         ? 'Akun Google aktif (${user?.displayGoogleEmail}). Anda dapat langsung login cepat 1-klik dengan Google tanpa mengetik password.'
                         : 'Tautkan akun Google agar dapat langsung masuk ke aplikasi secara instan dan aman saat bertugas di lapangan.',
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF64748B), height: 1.4),
+                    style: TextStyle(fontSize: 12, color: context.adaptiveColor(const Color(0xFF64748B)), height: 1.4),
                   ),
                   const SizedBox(height: 12),
                   if (user?.googleId != null) ...[
@@ -1034,8 +1034,8 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                       width: double.infinity,
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: Color(0xFFFECACA)),
-                          foregroundColor: const Color(0xFFDC2626),
+                          side: BorderSide(color: context.adaptiveColor(const Color(0xFFFECACA))),
+                          foregroundColor: context.adaptiveColor(const Color(0xFFDC2626)),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                           padding: const EdgeInsets.symmetric(vertical: 10),
                         ),
@@ -1053,18 +1053,18 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                       height: 44,
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          side: const BorderSide(color: Color(0xFFCBD5E1)),
+                          backgroundColor: context.panelColor,
+                          side: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
                         onPressed: () => _performNativeGoogleLink(context),
                         icon: SvgPicture.asset('assets/icons/google-icon.svg', width: 18, height: 18),
-                        label: const Text(
+                        label: Text(
                           'Tautkan dengan Akun Google',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F172A),
+                            color: context.adaptiveColor(const Color(0xFF0F172A)),
                           ),
                         ),
                       ),
@@ -1078,9 +1078,9 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
                         onPressed: () => _showManualLinkDialog(context),
-                        child: const Text(
+                        child: Text(
                           'Atau tautkan manual dengan memasukkan email',
-                          style: TextStyle(fontSize: 11, color: Color(0xFF64748B), decoration: TextDecoration.underline),
+                          style: TextStyle(fontSize: 11, color: context.adaptiveColor(const Color(0xFF64748B)), decoration: TextDecoration.underline),
                         ),
                       ),
                     ),
@@ -1093,15 +1093,15 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
             // SEKSI 4: FORM UBAH PASSWORD (UNTUK PENGGUNA LOGIN)
             // ============================================================
             const SizedBox(height: 18),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
               child: Text(
                 'KEAMANAN AKUN & KATA SANDI',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.8,
-                  color: Color(0xFF64748B),
+                  color: context.adaptiveColor(const Color(0xFF64748B)),
                 ),
               ),
             ),
@@ -1110,9 +1110,9 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.panelColor,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
               ),
               child: Form(
                 key: _passwordFormKey,
@@ -1121,22 +1121,22 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.lock_reset_rounded, color: kPrimaryColor, size: 20),
+                        Icon(Icons.lock_reset_rounded, color: context.actionColor, size: 20),
                         const SizedBox(width: 8),
                         Text(
                           isSalesRole ? 'Ubah Password Sales' : 'Ubah Password',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F172A),
+                            color: context.adaptiveColor(const Color(0xFF0F172A)),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'Pastikan password baru minimal 6 karakter dan berbeda dari password lama.',
-                      style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                      style: TextStyle(fontSize: 11.5, color: context.adaptiveColor(const Color(0xFF64748B))),
                     ),
                     const SizedBox(height: 14),
 
@@ -1147,11 +1147,11 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                       decoration: InputDecoration(
                         labelText: 'Password Lama',
                         hintText: 'Masukkan password saat ini',
-                        prefixIcon: const Icon(Icons.lock_person_outlined, color: kPrimaryColor, size: 20),
+                        prefixIcon: Icon(Icons.lock_person_outlined, color: context.actionColor, size: 20),
                         suffixIcon: IconButton(
                           icon: Icon(
                             _obscureOldPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded,
-                            color: const Color(0xFF94A3B8),
+                            color: context.adaptiveColor(const Color(0xFF94A3B8)),
                             size: 20,
                           ),
                           onPressed: () {
@@ -1180,11 +1180,11 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                       decoration: InputDecoration(
                         labelText: 'Password Baru',
                         hintText: 'Minimal 6 karakter',
-                        prefixIcon: const Icon(Icons.lock_outline_rounded, color: kPrimaryColor, size: 20),
+                        prefixIcon: Icon(Icons.lock_outline_rounded, color: context.actionColor, size: 20),
                         suffixIcon: IconButton(
                           icon: Icon(
                             _obscureNewPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded,
-                            color: const Color(0xFF94A3B8),
+                            color: context.adaptiveColor(const Color(0xFF94A3B8)),
                             size: 20,
                           ),
                           onPressed: () {
@@ -1219,11 +1219,11 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                       decoration: InputDecoration(
                         labelText: 'Konfirmasi Password Baru',
                         hintText: 'Ulangi password baru Anda',
-                        prefixIcon: const Icon(Icons.lock_clock_outlined, color: kPrimaryColor, size: 20),
+                        prefixIcon: Icon(Icons.lock_clock_outlined, color: context.actionColor, size: 20),
                         suffixIcon: IconButton(
                           icon: Icon(
                             _obscureConfirmPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded,
-                            color: const Color(0xFF94A3B8),
+                            color: context.adaptiveColor(const Color(0xFF94A3B8)),
                             size: 20,
                           ),
                           onPressed: () {
@@ -1294,10 +1294,10 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
               height: 46,
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFFDC2626),
+                  foregroundColor: context.adaptiveColor(const Color(0xFFDC2626)),
                   side: const BorderSide(color: Color(0xFFFCA5A5)),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  backgroundColor: const Color(0xFFFEF2F2),
+                  backgroundColor: context.adaptiveColor(const Color(0xFFFEF2F2)),
                 ),
                 onPressed: () => _confirmLogout(context),
                 icon: const Icon(Icons.logout_rounded, size: 18),

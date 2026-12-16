@@ -32,7 +32,7 @@ class _TestSalesPositionService extends SalesPositionService {
   const _TestSalesPositionService();
 
   @override
-  Future<List<SalesPosition>> loadPositions() async => const [
+  Future<List<SalesPosition>> loadPositions() async => [
         SalesPosition(
           id: 1,
           name: 'Dewi',
@@ -40,9 +40,11 @@ class _TestSalesPositionService extends SalesPositionService {
           latitude: -6.2,
           longitude: 106.8,
           accuracy: 24.6,
+          offRoute: true,
+          breakStarted: DateTime.now().subtract(const Duration(minutes: 61)),
           source: 'gps',
         ),
-        SalesPosition(id: 2, name: 'Budi', salesCode: 'SLS-002'),
+        const SalesPosition(id: 2, name: 'Budi', salesCode: 'SLS-002'),
       ];
 }
 
@@ -944,6 +946,7 @@ void main() {
         ),
       ]);
 
+      await InventoryService.updateProductPrice(1, 15000, hargaBeli: 9000);
       final tx = await TransactionService.createTransaction(
         salesId: 3,
         salesName: 'Muhammad Ulil Abshor',
@@ -959,7 +962,8 @@ void main() {
       expect(tx.items.first.hargaSatuan, 15000);
 
       // Update master price to 20000 -> old tx snapshot must stay 15000 / total 60000
-      await InventoryService.updateProductPrice(1, 20000);
+      expect(approvedProfit([tx]), 0);
+      await InventoryService.updateProductPrice(1, 20000, hargaBeli: 12000);
       final allTxs = await TransactionService.loadCached();
       final savedTx = allTxs.firstWhere((t) => t.id == tx.id);
       expect(savedTx.total, 60000);
@@ -974,6 +978,9 @@ void main() {
         status: StatusVerifikasiTransaksi.disetujui,
       );
       expect(approved.statusVerifikasi, StatusVerifikasiTransaksi.disetujui);
+      expect(approvedProfit([approved]), 24000);
+      expect(approvedProfit([approved], productId: 2), 0);
+      expect(approvedProfit([SalesTransaction.fromJson(approved.toJson())]), 24000);
 
       expect(
         () => TransactionService.verifyTransaction(
@@ -1073,6 +1080,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Monitoring Posisi Sales'), findsOneWidget);
+      expect(find.textContaining('Keluar jalur'), findsOneWidget);
+      expect(find.textContaining('Istirahat melebihi batas'), findsOneWidget);
+      await tester.tap(find.byTooltip('Interval pembaruan lokasi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2 menit'));
+      await tester.pumpAndSettle();
+      expect((await SharedPreferences.getInstance()).getInt('position_interval_${ownerProvider.currentUser?.id}'), 120);
       final vectorLayer = tester.widget<vt.VectorTileLayer>(
         find.byType(vt.VectorTileLayer),
       );

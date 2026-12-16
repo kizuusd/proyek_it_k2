@@ -263,6 +263,34 @@ router.post('/', async (req, res) => {
 //    - Jika barang belum ada di tabel products (product_id NULL), otomatis ditambahkan ke tabel products!
 //    - Memperbarui stok di sales_inventory dan stok_gudang di products!
 // --------------------------------------------------------
+router.patch('/:id', async (req, res) => {
+  try {
+    const actor = await require('./userRoutes').resolveAuthenticatedUser(req);
+    if (!actor || actor.role !== 'sales' || !actor.is_active || actor.membership_status !== 'aktif') {
+      return res.status(403).json({ message: 'Masuk sebagai sales aktif untuk melakukan koreksi.' });
+    }
+    const { product_id, jenis, qty_diajukan, alasan } = req.body;
+    if (!Number.isSafeInteger(product_id) || !Number.isSafeInteger(qty_diajukan) ||
+        qty_diajukan < 1 || qty_diajukan > 2147483647 || !['tambah', 'retur'].includes(jenis) ||
+        typeof alasan !== 'string' || !alasan.trim()) {
+      return res.status(400).json({ message: 'Data koreksi tidak valid.' });
+    }
+    const [result] = await pool.query(
+      `UPDATE stock_requests sr JOIN products p ON p.id = ? AND p.deleted_at IS NULL
+       SET sr.product_id = p.id, sr.jenis = ?, sr.qty_diajukan = ?, sr.alasan = ?,
+           sr.status = 'menunggu', sr.qty_disetujui = NULL, sr.catatan_admin = NULL,
+           sr.approved_by = NULL, sr.approved_at = NULL
+       WHERE sr.id = ? AND sr.sales_id = ? AND sr.status IN ('menunggu','ditolak')`,
+      [product_id, jenis, qty_diajukan, alasan.trim(), req.params.id, actor.id]);
+    if (!result.affectedRows) return res.status(409).json({ message: 'Pengajuan tidak dapat dikoreksi. Muat ulang data.' });
+    const [rows] = await pool.query(`${BASE_SELECT_QUERY} WHERE sr.id = ?`, [req.params.id]);
+    return res.json({ data: formatStockRequestRow(rows[0]) });
+  } catch (error) {
+    console.error('Koreksi pengajuan gagal', error);
+    return res.status(500).json({ message: 'Koreksi gagal disimpan.' });
+  }
+});
+
 router.put('/:id/status', async (req, res) => {
   try {
     await ensureProductAndStockSchema();

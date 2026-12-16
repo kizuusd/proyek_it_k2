@@ -9,8 +9,9 @@ import 'screens/tracking_sales/fr01_login_screen.dart';
 import 'screens/tracking_sales/home_dashboard_screen.dart';
 import 'theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppTheme.restore();
   runApp(
     MultiProvider(
       providers: [
@@ -64,13 +65,18 @@ class _MyAppState extends State<MyApp> {
       _deadline = auth.sessionExpiresAt;
       _scheduleExpiry();
     }
-    return MaterialApp(
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: AppTheme.mode,
+      builder: (context, mode, _) => MaterialApp(
+      themeMode: mode,
+      darkTheme: AppTheme.darkTheme,
       key: ValueKey(auth.expiredSessions),
       debugShowCheckedModeBanner: false,
       title: 'CV Maju Bersama',
       theme: AppTheme.lightTheme(context),
       home: const _LaunchScreen(),
       routes: routes,
+      ),
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../constants.dart';
 import '../../providers/auth_provider.dart';
@@ -28,8 +29,10 @@ class FR06MonitoringPosisiScreen extends StatefulWidget {
 class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
     with WidgetsBindingObserver {
   static const _indonesia = LatLng(-2.5, 118);
-  static const _refreshInterval = Duration(seconds: 15);
-  static const _sharingInterval = Duration(seconds: 30);
+  Duration _refreshInterval = const Duration(seconds: 15);
+  Duration _sharingInterval = const Duration(seconds: 30);
+  late final String _intervalKey;
+  static const _options = [15, 30, 60, 120, 180];
   static const _mapBlue = Color(0xFF2465B3);
   static const _mapInk = Color(0xFF233547);
   static const _detailZoom = 16.0;
@@ -53,6 +56,34 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(_loadPositions());
+    final user = context.read<AuthProvider>().currentUser;
+    _intervalKey = 'position_interval_${user?.id}';
+    _schedule();
+    unawaited(_restoreInterval());
+  }
+
+  Future<void> _restoreInterval() async {
+    final prefs = await SharedPreferences.getInstance();
+    final seconds = prefs.getInt(_intervalKey);
+    if (mounted && seconds != null && _options.contains(seconds)) {
+      _setInterval(seconds);
+    }
+  }
+
+  void _setInterval(int seconds) {
+    setState(() {
+      _sharingInterval = Duration(seconds: seconds);
+      _refreshInterval = Duration(seconds: seconds);
+    });
+    _schedule();
+  }
+
+  void _schedule() {
+    _refreshTimer?.cancel();
+    _sharingTimer?.cancel();
+    if (_sharing) {
+      _sharingTimer = Timer.periodic(_sharingInterval, (_) => unawaited(_sendPosition()));
+    }
     _refreshTimer = Timer.periodic(_refreshInterval, (_) {
       if (_foreground) unawaited(_loadPositions());
     });
@@ -143,10 +174,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
       _sharingError = null;
       _lastSentAt = null;
     });
-    _sharingTimer = Timer.periodic(
-      _sharingInterval,
-      (_) => unawaited(_sendPosition()),
-    );
+    _schedule();
     unawaited(_sendPosition(requestPermission: true));
   }
 
@@ -297,14 +325,29 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
         .firstOrNull;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F9),
+      backgroundColor: context.pageColor,
       appBar: AppBar(
         title: Text(
           user?.isManager == true ? 'Monitoring Posisi Sales' : 'Posisi Saya',
         ),
-        backgroundColor: Colors.white,
-        foregroundColor: kTextColor,
+        backgroundColor: context.panelColor,
+        foregroundColor: context.inkColor,
         actions: [
+          PopupMenuButton<int>(
+            tooltip: 'Interval pembaruan lokasi',
+            icon: const Icon(Icons.tune),
+            initialValue: (user?.isSales == true ? _sharingInterval : _refreshInterval).inSeconds,
+            onSelected: (seconds) async {
+              _setInterval(seconds);
+              final prefs = await SharedPreferences.getInstance();
+              await prefs.setInt(_intervalKey, seconds);
+            },
+            itemBuilder: (_) => [
+              const PopupMenuItem<int>(enabled: false, child: Text('Perbarui lokasi setiap')),
+              for (final seconds in _options)
+                PopupMenuItem(value: seconds, child: Text(seconds < 60 ? '$seconds detik' : '${seconds ~/ 60} menit')),
+            ],
+          ),
           IconButton(
             onPressed: _loading ? null : _loadPositions,
             icon: const Icon(Icons.refresh_rounded),
@@ -316,6 +359,8 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
         child: Column(
           children: [
             if (user?.isSales == true) _buildSharingControls(),
+            if (_positions.isNotEmpty)
+              _BreakPanel(positions: _positions),
             if (_loadError != null)
               Padding(
                 padding: const EdgeInsets.all(12),
@@ -367,10 +412,10 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
           _ => 'Bagikan GPS saat halaman ini terbuka dan aplikasi aktif.',
         };
     return Material(
-      color: Colors.white,
+      color: context.panelColor,
       child: ListTile(
         title: Text(_sharing ? 'Berbagi posisi aktif' : 'Bagikan posisi'),
-        subtitle: Text(status),
+        subtitle: Text('$status (interval ${_sharingInterval.inSeconds} detik)'),
         trailing: Switch(
           value: _sharing,
           onChanged: _sending && !_sharing ? null : (_) => _toggleSharing(),
@@ -387,7 +432,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
         FlutterMap(
           mapController: _mapController,
           options: MapOptions(
-            backgroundColor: const Color(0xFFF4F3EE),
+            backgroundColor: context.adaptiveColor(const Color(0xFFF4F3EE)),
             initialCenter: _indonesia,
             initialZoom: 5,
             initialCameraFit: _cameraFit(located),
@@ -436,7 +481,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 340),
                 child: Material(
-                  color: Colors.white,
+                  color: context.panelColor,
                   elevation: 3,
                   borderRadius: BorderRadius.circular(18),
                   child: Column(
@@ -444,17 +489,17 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       ListTile(
-                        leading: const CircleAvatar(
-                          backgroundColor: Color(0xFFEAF2FE),
+                        leading: CircleAvatar(
+                          backgroundColor: context.adaptiveColor(const Color(0xFFEAF2FE)),
                           foregroundColor: _mapBlue,
-                          child: Icon(Icons.place_outlined),
+                          child: const Icon(Icons.place_outlined),
                         ),
                         title: Text(
                           selected.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: _mapInk,
+                          style: TextStyle(
+                            color: context.adaptiveColor(_mapInk),
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -483,7 +528,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
             children: [
               Material(
                 elevation: 3,
-                color: Colors.white,
+                color: context.panelColor,
                 borderRadius: BorderRadius.circular(22),
                 clipBehavior: Clip.antiAlias,
                 child: Column(
@@ -491,16 +536,16 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
                     IconButton(
                       tooltip: 'Perbesar peta',
                       onPressed: () => _zoom(1),
-                      icon: const Icon(Icons.add_rounded, color: _mapInk),
+                      icon: Icon(Icons.add_rounded, color: context.adaptiveColor(_mapInk)),
                     ),
-                    const SizedBox(
+                    SizedBox(
                       width: 24,
-                      child: Divider(height: 1, color: Color(0xFFE1E7EB)),
+                      child: Divider(height: 1, color: context.adaptiveColor(const Color(0xFFE1E7EB))),
                     ),
                     IconButton(
                       tooltip: 'Perkecil peta',
                       onPressed: () => _zoom(-1),
-                      icon: const Icon(Icons.remove_rounded, color: _mapInk),
+                      icon: Icon(Icons.remove_rounded, color: context.adaptiveColor(_mapInk)),
                     ),
                   ],
                 ),
@@ -508,7 +553,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
               const SizedBox(height: 10),
               Material(
                 elevation: 3,
-                color: Colors.white,
+                color: context.panelColor,
                 shape: const CircleBorder(),
                 child: IconButton(
                   tooltip: 'Tampilkan semua posisi',
@@ -584,7 +629,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
 
   Widget _buildSalesList(int locatedCount) {
     return Material(
-      color: Colors.white,
+      color: context.panelColor,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -623,6 +668,52 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
           ),
         ],
       ),
+    );
+  }
+}
+
+
+class _BreakPanel extends StatelessWidget {
+  const _BreakPanel({required this.positions});
+
+  final List<SalesPosition> positions;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder(
+      stream: positions.any((p) => p.breakStarted != null)
+          ? Stream.periodic(const Duration(seconds: 1), (i) => i)
+          : null,
+      builder: (context, _) {
+        final now = DateTime.now();
+        final messages = <Widget>[];
+        for (final p in positions) {
+          final start = p.breakStarted;
+          final elapsed = start == null ? null : now.difference(start);
+          final lateBreak = (elapsed?.inMinutes ?? 0) >= 60;
+          final warning = p.offRoute || lateBreak;
+          if (!warning && elapsed == null) continue;
+          final labels = [
+            if (p.offRoute) 'Keluar jalur (>500 m)',
+            if (elapsed != null)
+              '${lateBreak ? "Istirahat melebihi batas" : "Istirahat"} ${elapsed.inMinutes}:${(elapsed.inSeconds % 60).toString().padLeft(2, "0")}',
+          ];
+          messages.add(Row(children: [
+            Icon(warning ? Icons.notifications_active : Icons.timer_outlined,
+              color: warning ? kDangerColor : context.actionColor, size: 19),
+            const SizedBox(width: 8),
+            Expanded(child: Text('${p.name} - ${labels.join(" / ")}',
+              style: TextStyle(color: warning ? kDangerColor : context.inkColor, fontWeight: FontWeight.w600))),
+          ]));
+        }
+        return Material(color: context.panelColor, child: Column(children: [
+          if (messages.isNotEmpty) ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 86),
+            child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Column(children: messages)),
+          ),
+        ]));
+      },
     );
   }
 }

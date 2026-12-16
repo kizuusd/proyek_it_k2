@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../constants.dart';
+import '../theme.dart';
 import '../providers/auth_provider.dart';
 import '../screens/tracking_sales/fr02_master_barang_screen.dart';
 import '../screens/tracking_sales/fr03_master_harga_screen.dart';
@@ -89,7 +90,7 @@ class AppDrawer extends StatelessWidget {
         isManagerial ? 'Daftar Izin Sales' : 'Pengajuan Izin Sales';
 
     return Drawer(
-      backgroundColor: Colors.white,
+      backgroundColor: context.panelColor,
       child: Column(
         children: [
           // Header Drawer dengan info Profil & Brand CV Maju Bersama
@@ -106,15 +107,15 @@ class AppDrawer extends StatelessWidget {
                   children: [
                     Container(
                       padding: const EdgeInsets.all(2),
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
+                      decoration: BoxDecoration(
+                        color: context.panelColor,
                         shape: BoxShape.circle,
                       ),
                       child: UserAvatar(
                         photoUrl: user?.photoUrl,
                         name: userName,
                         radius: 26,
-                        backgroundColor: Colors.white,
+                        backgroundColor: context.panelColor,
                         textColor: rolePrimaryColor,
                       ),
                     ),
@@ -199,7 +200,7 @@ class AppDrawer extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 8),
               children: [
-                _buildSectionHeader('NAVIGASI UTAMA'),
+                _buildSectionHeader(context, 'NAVIGASI UTAMA'),
                 _buildDrawerItem(
                   context: context,
                   icon: Icons.dashboard_rounded,
@@ -213,7 +214,22 @@ class AppDrawer extends StatelessWidget {
                   },
                 ),
                 const Divider(height: 16, indent: 16, endIndent: 16),
-                _buildSectionHeader('MASTER DATA & LOGISTIK'),
+                _buildSectionHeader(context, 'MASTER DATA & LOGISTIK'),
+                _buildDrawerItem(
+                  context: context,
+                  icon: isManagerial
+                      ? Icons.fact_check_outlined
+                      : Icons.add_shopping_cart_outlined,
+                  title: isManagerial
+                      ? 'Penerimaan Pengajuan Barang'
+                      : 'Pengajuan Barang (Req)',
+                  routeName: 'pengajuan_barang',
+                  onTap: () => _navigateTo(
+                    context,
+                    const FR10PengajuanBarangScreen(),
+                    'pengajuan_barang',
+                  ),
+                ),
                 _buildDrawerItem(
                   context: context,
                   icon: Icons.inventory_2_outlined,
@@ -247,23 +263,8 @@ class AppDrawer extends StatelessWidget {
                     'jadwal_rute',
                   ),
                 ),
-                _buildDrawerItem(
-                  context: context,
-                  icon: isManagerial
-                      ? Icons.fact_check_outlined
-                      : Icons.add_shopping_cart_outlined,
-                  title: isManagerial
-                      ? 'Penerimaan Pengajuan Barang'
-                      : 'Pengajuan Barang (Req)',
-                  routeName: 'pengajuan_barang',
-                  onTap: () => _navigateTo(
-                    context,
-                    const FR10PengajuanBarangScreen(),
-                    'pengajuan_barang',
-                  ),
-                ),
                 const Divider(height: 16, indent: 16, endIndent: 16),
-                _buildSectionHeader('OPERASIONAL SALES'),
+                _buildSectionHeader(context, 'OPERASIONAL SALES'),
                 _buildDrawerItem(
                   context: context,
                   icon: Icons.account_balance_wallet_outlined,
@@ -333,7 +334,13 @@ class AppDrawer extends StatelessWidget {
                   ),
                 ),
                 const Divider(height: 16, indent: 16, endIndent: 16),
-                _buildSectionHeader('AKUN & PENGATURAN'),
+                _buildSectionHeader(context, 'AKUN & PENGATURAN'),
+                SwitchListTile(
+                  secondary: const Icon(Icons.dark_mode_outlined),
+                  title: const Text('Mode gelap'),
+                  value: Theme.of(context).brightness == Brightness.dark,
+                  onChanged: AppTheme.setDark,
+                ),
                 _buildDrawerItem(
                   context: context,
                   icon: Icons.person_outline_rounded,
@@ -352,9 +359,9 @@ class AppDrawer extends StatelessWidget {
           // Footer Drawer: Info Versi & Status Sistem
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: const BoxDecoration(
-              color: Color(0xFFF9FAFB),
-              border: Border(top: BorderSide(color: Color(0xFFE5E7EB))),
+            decoration: BoxDecoration(
+              color: context.adaptiveColor(const Color(0xFFF9FAFB)),
+              border: Border(top: BorderSide(color: context.adaptiveColor(const Color(0xFFE5E7EB)))),
             ),
             child: Row(
               children: [
@@ -367,12 +374,12 @@ class AppDrawer extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Expanded(
+                Expanded(
                   child: Text(
                     'CV Maju Bersama v1.0.0',
                     style: TextStyle(
                       fontSize: 11,
-                      color: kSecondaryColor,
+                      color: context.mutedColor,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -393,15 +400,15 @@ class AppDrawer extends StatelessWidget {
     );
   }
 
-  Widget _buildSectionHeader(String title) {
+  Widget _buildSectionHeader(BuildContext context, String title) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
       child: Text(
         title,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.bold,
-          color: kSecondaryColor,
+          color: context.mutedColor,
           letterSpacing: 0.8,
         ),
       ),
@@ -423,10 +430,10 @@ class AppDrawer extends StatelessWidget {
             ? const Color(0xFF1D4ED8)
             : const Color(0xFF047857));
     final Color activeBgColor = user?.isSuperAdmin == true
-        ? const Color(0xFFF3E8FF)
+        ? context.adaptiveColor(const Color(0xFFF3E8FF))
         : (user?.isAdmin == true
-            ? const Color(0xFFEFF6FF)
-            : const Color(0xFFECFDF5));
+            ? context.adaptiveColor(const Color(0xFFEFF6FF))
+            : context.adaptiveColor(const Color(0xFFECFDF5)));
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
@@ -440,14 +447,14 @@ class AppDrawer extends StatelessWidget {
           leading: Icon(
             icon,
             size: 22,
-            color: isSelected ? activeColor : const Color(0xFF4B5563),
+            color: isSelected ? context.adaptiveColor(activeColor) : context.adaptiveColor(const Color(0xFF4B5563)),
           ),
           title: Text(
             title,
             style: TextStyle(
               fontSize: 13,
               fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-              color: isSelected ? activeColor : kTextColor,
+              color: isSelected ? context.adaptiveColor(activeColor) : context.inkColor,
             ),
           ),
           trailing: isSelected

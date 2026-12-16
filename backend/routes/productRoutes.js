@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { resolveAuthenticatedUser, isManagerRole } = require('./userRoutes');
 const { pool } = require('../config/db');
 
 let schemaInitialized = false;
@@ -193,24 +194,51 @@ router.post('/', async (req, res) => {
     const activeVal = is_active === false || is_active === 0 || is_active === '0' ? 0 : 1;
     const creatorId = Number(created_by) || 1;
 
-    const [insertResult] = await pool.query(
-      `INSERT INTO products
-        (kode_barang, nama_barang, kategori, deskripsi, satuan, stok_gudang, foto_url, is_active, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
-      [
-        finalKode,
-        String(nama_barang).trim(),
-        finalKategori,
-        deskripsi ? String(deskripsi).trim() : null,
-        finalSatuan,
-        finalStokGudang,
-        foto_url || 'preset:plastik',
-        activeVal,
-        creatorId,
-      ]
-    );
+    const cost = req.body.harga_beli;
+    if (cost != null) {
+      const actor = await resolveAuthenticatedUser(req);
+      if (!actor?.is_active || !isManagerRole(actor) || Number(actor.id) !== creatorId) {
+        return res.status(403).json({ message: 'Hanya admin dan owner yang dapat mengisi modal.' });
+      }
+      if (!Number.isSafeInteger(cost) || cost <= 0 || cost > 9999999999999) {
+        return res.status(400).json({ message: 'Modal per unit harus berupa rupiah positif.' });
+      }
+    }
+    const conn = await pool.getConnection();
+    let newProductId;
+    try {
+      await conn.beginTransaction();
+      const [insertResult] = await conn.query(
+        `INSERT INTO products
+          (kode_barang, nama_barang, kategori, deskripsi, satuan, stok_gudang, foto_url, is_active, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
+        [
+          finalKode,
+          String(nama_barang).trim(),
+          finalKategori,
+          deskripsi ? String(deskripsi).trim() : null,
+          finalSatuan,
+          finalStokGudang,
+          foto_url || 'preset:plastik',
+          activeVal,
+          creatorId,
+        ]
+      );
 
-    const newProductId = insertResult.insertId;
+      newProductId = insertResult.insertId;
+      if (cost != null) {
+        await conn.query(
+          `INSERT INTO product_prices (product_id, harga_jual, harga_beli, keterangan, started_at, created_by)
+           SELECT id, harga, ?, 'Modal awal barang', NOW(), ? FROM products WHERE id = ?`,
+          [cost, creatorId, newProductId]);
+      }
+      await conn.commit();
+    } catch (error) {
+      await conn.rollback();
+      throw error;
+    } finally {
+      conn.release();
+    }
 
     // Jika ditambahkan oleh Sales atau disertai stok_sales awal, catat ke sales_inventory
     const targetSalesId = Number(sales_id) || creatorId;
@@ -248,7 +276,7 @@ router.post('/', async (req, res) => {
     return res.status(201).json({
       status: true,
       message: 'Produk berhasil ditambahkan.',
-      data: formatProductRow(createdRows[0]),
+      data: { ...formatProductRow(createdRows[0]), harga_beli: cost ?? null },
     });
   } catch (error) {
     console.error('[POST /api/products] Error:', error);
@@ -512,6 +540,11 @@ router.patch('/:id/price', async (req, res) => {
     const prodId = Number(req.params.id);
     const { harga, updated_by, keterangan, started_at, ended_at } = req.body;
     const finalHarga = Number(harga);
+    let cost = Number(req.body.harga_beli ?? 0);
+    if (!Number.isSafeInteger(cost) || cost < 0) {
+      conn.release();
+      return res.status(400).json({ message: 'Harga beli tidak valid.' });
+    }
 
     if (!finalHarga || isNaN(finalHarga) || finalHarga <= 0) {
       conn.release();
@@ -542,6 +575,8 @@ router.patch('/:id/price', async (req, res) => {
     }
     const oldHarga = existing[0].harga != null ? Number(existing[0].harga) : 0;
     const finalStartedAt = started_at ? new Date(started_at) : new Date();
+    // DATETIME has second precision. Avoid rounding a new price into the future.
+    finalStartedAt.setMilliseconds(0);
     const finalEndedAt = ended_at ? new Date(ended_at) : null;
     if (finalEndedAt && finalEndedAt <= finalStartedAt) {
       conn.release();
@@ -549,6 +584,14 @@ router.patch('/:id/price', async (req, res) => {
     }
 
     await conn.beginTransaction();
+
+    if (req.body.harga_beli == null) {
+      const [prices] = await conn.query(
+        'SELECT harga_beli FROM product_prices WHERE product_id = ? AND started_at <= ? ORDER BY started_at DESC, id DESC LIMIT 1',
+        [prodId, finalStartedAt]
+      );
+      cost = prices[0]?.harga_beli ?? 0;
+    }
 
     // Tutup periode harga aktif sebelumnya agar tidak tumpang tindih
     await conn.query(
@@ -563,8 +606,8 @@ router.patch('/:id/price', async (req, res) => {
 
     await conn.query(
       `INSERT INTO product_prices (product_id, harga_jual, harga_beli, keterangan, started_at, ended_at, created_by, created_at)
-       VALUES (?, ?, 0, ?, ?, ?, ?, NOW())`,
-      [prodId, finalHarga, note, finalStartedAt, finalEndedAt, updaterId]
+       VALUES (?, ?, ?, ?, ?, ?, ?, NOW())`,
+      [prodId, finalHarga, cost, note, finalStartedAt, finalEndedAt, updaterId]
     );
 
     // Update harga aktif pada master produk

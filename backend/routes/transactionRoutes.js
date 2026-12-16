@@ -51,6 +51,9 @@ async function ensureTransactionSchema() {
       await pool.query("ALTER TABLE transaction_items ADD COLUMN satuan_snapshot VARCHAR(50) DEFAULT 'Pack' AFTER nama_barang_snapshot");
     }
 
+    if (!itemColNames.includes('harga_beli_snapshot')) {
+      await pool.query('ALTER TABLE transaction_items ADD COLUMN harga_beli_snapshot DECIMAL(15,2) DEFAULT NULL');
+    }
     txSchemaInitialized = true;
   } catch (err) {
     throw new Error(`Skema transaksi gagal disiapkan: ${err.message}`, { cause: err });
@@ -164,6 +167,7 @@ async function listTransactions(req, res) {
           nama_barang: it.nama_barang_snapshot || it.nama_barang || 'Produk',
           satuan: it.satuan_snapshot || it.satuan || 'Pack',
           qty: Number(it.qty || 0),
+          harga_beli_snapshot: it.harga_beli_snapshot,
           harga_satuan: Number(it.harga_satuan || 0),
           subtotal: Number(it.subtotal || 0),
         });
@@ -288,7 +292,7 @@ router.post('/', async (req, res) => {
 
       // Ambil harga berlaku dari product_prices jika ada, atau fallback ke products.harga
       const [priceRows] = await conn.query(
-        `SELECT harga_jual FROM product_prices
+        `SELECT harga_jual, harga_beli FROM product_prices
          WHERE product_id = ? AND started_at <= NOW() AND (ended_at IS NULL OR ended_at > NOW())
          ORDER BY started_at DESC, id DESC LIMIT 1`,
         [prodId]
@@ -313,6 +317,7 @@ router.post('/', async (req, res) => {
         nama_barang_snapshot: prod.nama_barang,
         satuan_snapshot: prod.satuan || 'Pack',
         harga_satuan: unitPrice,
+        cost: Number(priceRows[0]?.harga_beli) || null,
         qty,
         subtotal: lineSubtotal,
       });
@@ -340,14 +345,15 @@ router.post('/', async (req, res) => {
     for (const item of preparedItems) {
       await conn.query(
         `INSERT INTO transaction_items
-          (transaction_id, product_id, nama_barang_snapshot, satuan_snapshot, harga_satuan, qty, diskon_item, subtotal)
-         VALUES (?, ?, ?, ?, ?, ?, 0, ?)`,
+          (transaction_id, product_id, nama_barang_snapshot, satuan_snapshot, harga_satuan, harga_beli_snapshot, qty, diskon_item, subtotal)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)`,
         [
           newTxId,
           item.product_id,
           item.nama_barang_snapshot,
           item.satuan_snapshot,
           item.harga_satuan,
+          item.cost,
           item.qty,
           item.subtotal,
         ]
@@ -392,6 +398,7 @@ router.post('/', async (req, res) => {
           nama_barang: it.nama_barang_snapshot || it.nama_barang || 'Produk',
           satuan: it.satuan_snapshot || it.satuan || 'Pack',
           qty: Number(it.qty),
+          harga_beli_snapshot: it.harga_beli_snapshot,
           harga_satuan: Number(it.harga_satuan),
           subtotal: Number(it.subtotal),
         }))
@@ -508,6 +515,7 @@ router.put('/:id/verify', async (req, res) => {
           nama_barang: it.nama_barang_snapshot || it.nama_barang || 'Produk',
           satuan: it.satuan_snapshot || it.satuan || 'Pack',
           qty: Number(it.qty),
+          harga_beli_snapshot: it.harga_beli_snapshot,
           harga_satuan: Number(it.harga_satuan),
           subtotal: Number(it.subtotal),
         }))
@@ -598,6 +606,7 @@ router.post('/:id/cancel', async (req, res) => {
           nama_barang: it.nama_barang_snapshot || it.nama_barang || 'Produk',
           satuan: it.satuan_snapshot || it.satuan || 'Pack',
           qty: Number(it.qty),
+          harga_beli_snapshot: it.harga_beli_snapshot,
           harga_satuan: Number(it.harga_satuan),
           subtotal: Number(it.subtotal),
         }))

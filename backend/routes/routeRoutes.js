@@ -1,3 +1,4 @@
+const { parsePath } = require('./routeDistance');
 const express = require('express');
 const router = express.Router();
 const { pool } = require('../config/db');
@@ -40,7 +41,7 @@ async function ensureRouteSchema() {
     }
 
     const evidenceColumns = {
-      visit_photo: 'MEDIUMBLOB', visit_lat: 'DECIMAL(10,7)', visit_lng: 'DECIMAL(10,7)',
+      jalur: 'TEXT', visit_photo: 'MEDIUMBLOB', visit_lat: 'DECIMAL(10,7)', visit_lng: 'DECIMAL(10,7)',
     };
     const additions = Object.entries(evidenceColumns)
       .filter(([name]) => !colNames.includes(name))
@@ -88,6 +89,7 @@ function formatRouteRow(row) {
     waktu_mulai: formatTimeHHMM(row.waktu_mulai, '09:00'),
     waktu_selesai: formatTimeHHMM(row.waktu_selesai, '10:00'),
     nama_tujuan: row.nama_tujuan || row.customer_name || 'Pelanggan',
+    jalur: row.jalur || '',
     alamat_tujuan: row.alamat_tujuan || row.customer_address || '',
     urutan: Number(row.urutan || 1),
     catatan: row.catatan || '',
@@ -105,7 +107,7 @@ function formatRouteRow(row) {
 
 const BASE_SELECT = `
   SELECT sr.id, sr.sales_id, sr.customer_id, sr.tanggal, sr.waktu_mulai, sr.waktu_selesai,
-         sr.nama_tujuan, sr.alamat_tujuan, sr.urutan, sr.catatan, sr.catatan_hasil,
+         sr.nama_tujuan, sr.alamat_tujuan, sr.jalur, sr.urutan, sr.catatan, sr.catatan_hasil,
          sr.alasan_perubahan, sr.status, sr.created_by, sr.updated_at, sr.created_at,
          sr.visit_photo IS NOT NULL AS has_visit_evidence,
          u.name AS sales_name,
@@ -191,6 +193,7 @@ router.post('/', async (req, res) => {
       waktu_selesai,
       nama_tujuan,
       alamat_tujuan,
+      jalur,
       urutan,
       catatan,
       created_by,
@@ -256,10 +259,11 @@ router.post('/', async (req, res) => {
     const creatorId = actor ? actor.id : (Number(created_by) || 2);
     const seqOrder = Math.max(1, Number(urutan) || 1);
 
+    if (jalur && !parsePath(jalur)) return res.status(400).json({ message: 'Jalur GPS tidak valid.' });
     const [insertResult] = await pool.query(
       `INSERT INTO sales_routes
-        (sales_id, customer_id, tanggal, waktu_mulai, waktu_selesai, nama_tujuan, alamat_tujuan, urutan, catatan, status, created_by, updated_by, created_at, updated_at)
-       VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, 'belum_dikunjungi', ?, ?, NOW(), NOW())`,
+        (sales_id, customer_id, tanggal, waktu_mulai, waktu_selesai, nama_tujuan, alamat_tujuan, jalur, urutan, catatan, status, created_by, updated_by, created_at, updated_at)
+       VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, 'belum_dikunjungi', ?, ?, NOW(), NOW())`,
       [
         Number(sales_id),
         tanggal,
@@ -267,6 +271,7 @@ router.post('/', async (req, res) => {
         `${endStr}:00`,
         String(nama_tujuan).trim(),
         String(alamat_tujuan).trim(),
+        jalur || null,
         seqOrder,
         catatan ? String(catatan).trim() : null,
         creatorId,
@@ -323,6 +328,7 @@ router.put('/:id', async (req, res) => {
       waktu_selesai,
       nama_tujuan,
       alamat_tujuan,
+      jalur,
       urutan,
       catatan,
       status,
@@ -377,6 +383,7 @@ router.put('/:id', async (req, res) => {
     }
 
     const finalNama = nama_tujuan !== undefined ? String(nama_tujuan).trim() : existing.nama_tujuan;
+    if (jalur && !parsePath(jalur)) return res.status(400).json({ message: 'Jalur GPS tidak valid.' });
     const finalAlamat = alamat_tujuan !== undefined ? String(alamat_tujuan).trim() : existing.alamat_tujuan;
     const finalUrutan = urutan !== undefined ? Math.max(1, Number(urutan) || 1) : existing.urutan;
     const finalCatatan = catatan !== undefined ? String(catatan).trim() : existing.catatan;
@@ -386,7 +393,7 @@ router.put('/:id', async (req, res) => {
     await pool.query(
       `UPDATE sales_routes
        SET sales_id = ?, tanggal = ?, waktu_mulai = ?, waktu_selesai = ?,
-           nama_tujuan = ?, alamat_tujuan = ?, urutan = ?, catatan = ?,
+           nama_tujuan = ?, alamat_tujuan = ?, jalur = ?, urutan = ?, catatan = ?,
            status = ?, alasan_perubahan = ?, updated_by = ?, updated_at = NOW()
        WHERE id = ?`,
       [
@@ -396,6 +403,7 @@ router.put('/:id', async (req, res) => {
         `${endStr}:00`,
         finalNama,
         finalAlamat,
+        jalur === undefined ? existing.jalur : (jalur || null),
         finalUrutan,
         finalCatatan,
         finalStatus,

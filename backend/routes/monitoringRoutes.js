@@ -1,3 +1,4 @@
+const { offRoute } = require('./routeDistance');
 const express = require('express');
 const router = express.Router();
 const { pool } = require('../config/db');
@@ -7,6 +8,22 @@ const { ensureRouteSchema } = require('./routeRoutes');
 const { ensureTransactionSchema } = require('./transactionRoutes');
 
 async function ensureLocationTracksSchema() {
+  await pool.query(`CREATE TABLE IF NOT EXISTS sales_breaks (
+    sales_id BIGINT PRIMARY KEY,
+    started_at DATETIME NOT NULL,
+    used_seconds INT UNSIGNED NOT NULL DEFAULT 0,
+    active TINYINT NOT NULL DEFAULT 1,
+    FOREIGN KEY (sales_id) REFERENCES users(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB`);
+  const [columns] = await pool.query('SHOW COLUMNS FROM sales_breaks');
+  for (const [name, type] of Object.entries({
+    used_seconds: 'INT UNSIGNED NOT NULL DEFAULT 0',
+    active: 'TINYINT NOT NULL DEFAULT 1',
+  })) {
+    if (!columns.some(c => c.Field === name)) {
+      await pool.query(`ALTER TABLE sales_breaks ADD COLUMN ${name} ${type}`);
+    }
+  }
   await pool.query(`
     CREATE TABLE IF NOT EXISTS location_tracks (
       id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -49,6 +66,56 @@ async function requireLocationSession(req, res, next) {
   }
 }
 
+const dailyLimit = 3600;
+
+async function dailyBreak(req, res) {
+  const actor = req.locationActor;
+  if (actor.role !== 'sales') return res.sendStatus(403);
+  const change = req.method === 'PUT';
+  if (change && typeof req.body?.active !== 'boolean') return res.sendStatus(400);
+  let db;
+  try {
+    db = await pool.getConnection();
+    await db.beginTransaction();
+    // Lock the attendance first so simultaneous starts and checkout are serialized.
+    const [[attendance]] = await db.query(
+      `SELECT id FROM attendances WHERE sales_id = ? AND tanggal = CURDATE()
+       AND checkin_at IS NOT NULL AND checkout_at IS NULL LIMIT 1 FOR UPDATE`, [actor.id]);
+    if (!attendance) {
+      await db.rollback();
+      return res.status(409).json({ message: 'Istirahat hanya tersedia setelah check-in dan sebelum check-out.' });
+    }
+    const [[row]] = await db.query(
+      `SELECT active, used_seconds, GREATEST(0, TIMESTAMPDIFF(SECOND, started_at, NOW())) AS elapsed
+       FROM sales_breaks WHERE sales_id = ? AND DATE(started_at) = CURDATE() FOR UPDATE`, [actor.id]);
+    let active = Boolean(row?.active);
+    const used = Math.min(dailyLimit, Number(row?.used_seconds ?? 0) + (active ? Number(row.elapsed) : 0));
+    if (change && req.body.active && used >= dailyLimit) {
+      await db.rollback();
+      return res.status(409).json({ message: 'Jatah istirahat hari ini sudah habis.' });
+    }
+    if (change && active !== req.body.active) {
+      active = req.body.active;
+      await db.query(
+        `INSERT INTO sales_breaks (sales_id, started_at, used_seconds, active)
+         VALUES (?, NOW(), ?, ?) ON DUPLICATE KEY UPDATE
+         started_at = NOW(), used_seconds = ?, active = ?`, [actor.id, used, active, used, active]);
+    }
+    await db.commit();
+    return res.json({ active: active && used < dailyLimit, remaining_seconds: dailyLimit - used,
+      overdue: active && used >= dailyLimit });
+  } catch (error) {
+    if (db) await db.rollback();
+    console.error('Gagal memproses istirahat', error);
+    return res.status(500).json({ message: 'Gagal memproses istirahat.' });
+  } finally {
+    db?.release();
+  }
+}
+
+router.get('/break', requireLocationSession, dailyBreak);
+router.put('/break', requireLocationSession, dailyBreak);
+
 router.get('/positions', requireLocationSession, async (req, res) => {
   const actor = req.locationActor;
   const isManager = isManagerRole(actor);
@@ -65,6 +132,13 @@ router.get('/positions', requireLocationSession, async (req, res) => {
              a.checkin_photo IS NOT NULL AS has_checkin_evidence,
              a.checkout_photo IS NOT NULL AS has_checkout_evidence,
              u.id, u.name, u.kode_sales,
+             br.used_seconds + TIMESTAMPDIFF(SECOND, br.started_at, NOW()) AS break_seconds,
+             (SELECT r.jalur FROM sales_routes r
+               WHERE r.sales_id = u.id AND r.tanggal = CURDATE()
+                 AND r.status = 'dalam_perjalanan' AND r.jalur IS NOT NULL
+                 AND loc.recorded_at >= r.updated_at
+                 AND loc.recorded_at >= NOW() - INTERVAL 5 MINUTE
+               ORDER BY r.updated_at DESC, r.id DESC LIMIT 1) AS active_path,
              loc.latitude AS gps_lat, loc.longitude AS gps_lng, loc.accuracy AS gps_accuracy,
              UNIX_TIMESTAMP(loc.recorded_at) AS gps_time,
              cin.checkin_lat AS in_lat, cin.checkin_lng AS in_lng,
@@ -72,6 +146,10 @@ router.get('/positions', requireLocationSession, async (req, res) => {
              cout.checkout_lat AS out_lat, cout.checkout_lng AS out_lng,
              UNIX_TIMESTAMP(cout.checkout_at) AS out_time
       FROM users u
+      LEFT JOIN sales_breaks br ON br.sales_id = u.id AND br.active = 1
+        AND DATE(br.started_at) = CURDATE()
+        AND EXISTS (SELECT 1 FROM attendances att WHERE att.sales_id = u.id
+          AND att.tanggal = CURDATE() AND att.checkin_at IS NOT NULL AND att.checkout_at IS NULL)
       LEFT JOIN location_tracks loc ON loc.id = (
         SELECT id FROM location_tracks
         WHERE sales_id = u.id ORDER BY recorded_at DESC, id DESC LIMIT 1
@@ -105,6 +183,9 @@ router.get('/positions', requireLocationSession, async (req, res) => {
       const latest = candidates[0];
       return {
         id: Number(row.id),
+        break_seconds: row.break_seconds == null ? null : Number(row.break_seconds),
+        off_route: latest?.source === 'gps' && offRoute(row.active_path, Number(latest.latitude),
+          Number(latest.longitude), latest.accuracy),
         name: row.name,
         kode_sales: row.kode_sales,
         latitude: latest ? Number(latest.latitude) : null,

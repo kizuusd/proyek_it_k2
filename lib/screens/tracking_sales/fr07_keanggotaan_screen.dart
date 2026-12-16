@@ -127,16 +127,16 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (dialogCtx, setDialogState) => AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: context.panelColor,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           title: Row(
             children: [
-              const Icon(Icons.edit_note_rounded, color: kPrimaryColor),
+              Icon(Icons.edit_note_rounded, color: context.actionColor),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   isManager ? 'Edit Data Anggota Sales' : 'Perbarui Informasi Pribadi',
-                  style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold, color: kTextColor),
+                  style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold, color: context.inkColor),
                 ),
               ),
             ],
@@ -328,16 +328,16 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (dialogCtx, setDialogState) => AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: context.panelColor,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           title: Row(
             children: [
-              const Icon(Icons.manage_accounts_rounded, color: kPrimaryColor),
+              Icon(Icons.manage_accounts_rounded, color: context.actionColor),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Ubah Status: ${member.name}',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kTextColor),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.inkColor),
                 ),
               ),
             ],
@@ -348,9 +348,9 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Status keanggotaan memengaruhi hak akses login dan aktivitas operasional Sales.',
-                  style: TextStyle(fontSize: 12, color: kSecondaryColor),
+                  style: TextStyle(fontSize: 12, color: context.mutedColor),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
@@ -463,7 +463,7 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (detailCtx, setDetailState) => AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: context.panelColor,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           title: Row(
             children: [
@@ -475,11 +475,11 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
                   children: [
                     Text(
                       member.name,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kTextColor),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.inkColor),
                     ),
                     Text(
                       '${member.roleDisplayTitle} • ${member.displayKodeSales}',
-                      style: const TextStyle(fontSize: 11.5, color: kSecondaryColor),
+                      style: TextStyle(fontSize: 11.5, color: context.mutedColor),
                     ),
                   ],
                 ),
@@ -501,17 +501,17 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
                   _detailLine('Koordinator', member.koordinatorName ?? '-'),
                   _detailLine('Status Keanggotaan', member.membershipStatusLabel),
                   const SizedBox(height: 12),
-                  const Text(
+                  Text(
                     'Riwayat Perubahan Status',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: kTextColor),
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: context.inkColor),
                   ),
                   const SizedBox(height: 6),
                   if (history.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 10),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
                       child: Text(
                         'Belum ada riwayat perubahan status.',
-                        style: TextStyle(fontSize: 12, color: kSecondaryColor),
+                        style: TextStyle(fontSize: 12, color: context.mutedColor),
                       ),
                     )
                   else
@@ -520,23 +520,23 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
                         margin: const EdgeInsets.only(bottom: 8),
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
+                          color: context.adaptiveColor(const Color(0xFFF8FAFC)),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                          border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               '${h.oldStatus} → ${h.newStatus}',
-                              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: kTextColor),
+                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: context.inkColor),
                             ),
                             if (h.reason.isNotEmpty)
-                              Text(h.reason, style: const TextStyle(fontSize: 12, color: kTextColor)),
+                              Text(h.reason, style: TextStyle(fontSize: 12, color: context.inkColor)),
                             const SizedBox(height: 2),
                             Text(
                               'Oleh: ${h.changedByName} • ${fmtDateTime(h.createdAt)}',
-                              style: const TextStyle(fontSize: 10.5, color: kSecondaryColor),
+                              style: TextStyle(fontSize: 10.5, color: context.mutedColor),
                             ),
                           ],
                         ),
@@ -704,10 +704,10 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
         children: [
           SizedBox(
             width: 130,
-            child: Text(label, style: const TextStyle(fontSize: 12, color: kSecondaryColor)),
+            child: Text(label, style: TextStyle(fontSize: 12, color: context.mutedColor)),
           ),
           Expanded(
-            child: Text(value, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: kTextColor)),
+            child: Text(value, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: context.inkColor)),
           ),
         ],
       ),
@@ -727,25 +727,25 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
     final filtered = _filteredUsers;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F9),
+      backgroundColor: context.pageColor,
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'Kelola Keanggotaan',
-          style: TextStyle(color: kTextColor, fontWeight: FontWeight.bold),
+          style: TextStyle(color: context.inkColor, fontWeight: FontWeight.bold),
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         elevation: 0,
-        iconTheme: const IconThemeData(color: kTextColor),
+        iconTheme: IconThemeData(color: context.inkColor),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh, color: kPrimaryColor),
+            icon: Icon(Icons.refresh, color: context.actionColor),
             tooltip: 'Segarkan Data',
             onPressed: _loadUsers,
           ),
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: kPrimaryColor))
+          ? Center(child: CircularProgressIndicator(color: context.actionColor))
           : RefreshIndicator(
               onRefresh: _loadUsers,
               color: kPrimaryColor,
@@ -823,11 +823,11 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
                             )
                           : null,
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: context.panelColor,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                        borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                       ),
                     ),
                   ),
@@ -870,15 +870,15 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
                     children: [
                       Text(
                         'Daftar Anggota Tim (${filtered.length})',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
-                          color: kTextColor,
+                          color: context.inkColor,
                         ),
                       ),
                       Text(
                         'CV Maju Bersama',
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                        style: TextStyle(fontSize: 12, color: context.adaptiveColor(Colors.grey.shade600)),
                       ),
                     ],
                   ),
@@ -888,9 +888,9 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(vertical: 32),
                       alignment: Alignment.center,
-                      child: const Text(
+                      child: Text(
                         'Tidak ada anggota yang sesuai dengan filter.',
-                        style: TextStyle(color: kSecondaryColor, fontSize: 13),
+                        style: TextStyle(color: context.mutedColor, fontSize: 13),
                       ),
                     )
                   else
@@ -925,21 +925,21 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.panelColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFBBF7D0)),
+        border: Border.all(color: context.adaptiveColor(const Color(0xFFBBF7D0))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.badge_rounded, color: Color(0xFF047857)),
+              Icon(Icons.badge_rounded, color: context.adaptiveColor(const Color(0xFF047857))),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Keanggotaan Saya',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: kTextColor),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: context.inkColor),
                 ),
               ),
               Container(
@@ -1034,10 +1034,10 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
                         Expanded(
                           child: Text(
                             user.name,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 15,
-                              color: kTextColor,
+                              color: context.inkColor,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -1064,7 +1064,7 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
                     const SizedBox(height: 4),
                     Text(
                       user.email,
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                      style: TextStyle(fontSize: 12, color: context.adaptiveColor(Colors.grey.shade600)),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1092,15 +1092,15 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
+                              color: context.adaptiveColor(const Color(0xFFF1F5F9)),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
                               user.displayKodeSales,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF334155),
+                                color: context.adaptiveColor(const Color(0xFF334155)),
                               ),
                             ),
                           ),
@@ -1112,11 +1112,11 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(color: Colors.grey.shade300),
                             ),
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.g_mobiledata_rounded, size: 14, color: Colors.blue),
-                                Text('Gmail', style: TextStyle(fontSize: 9.5, color: Colors.black87)),
+                                const Icon(Icons.g_mobiledata_rounded, size: 14, color: Colors.blue),
+                                Text('Gmail', style: TextStyle(fontSize: 9.5, color: context.adaptiveColor(Colors.black87))),
                               ],
                             ),
                           ),
@@ -1133,7 +1133,7 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
                 ),
               if (isManager)
                 PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert, color: kSecondaryColor),
+                  icon: Icon(Icons.more_vert, color: context.mutedColor),
                   onSelected: (val) {
                     if (val == 'detail') {
                       _showMemberDetailDialog(user);
@@ -1144,23 +1144,23 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
                     }
                   },
                   itemBuilder: (_) => [
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'detail',
                       child: Row(
                         children: [
-                          Icon(Icons.history_edu_outlined, size: 18, color: kPrimaryColor),
-                          SizedBox(width: 8),
-                          Text('Detail & Riwayat Status'),
+                          Icon(Icons.history_edu_outlined, size: 18, color: context.actionColor),
+                          const SizedBox(width: 8),
+                          const Text('Detail & Riwayat Status'),
                         ],
                       ),
                     ),
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'edit',
                       child: Row(
                         children: [
-                          Icon(Icons.edit_outlined, size: 18, color: Color(0xFF1D4ED8)),
-                          SizedBox(width: 8),
-                          Text('Edit Data Anggota'),
+                          Icon(Icons.edit_outlined, size: 18, color: context.adaptiveColor(const Color(0xFF1D4ED8))),
+                          const SizedBox(width: 8),
+                          const Text('Edit Data Anggota'),
                         ],
                       ),
                     ),

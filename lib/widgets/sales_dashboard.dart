@@ -1,3 +1,4 @@
+import 'package:shop_app/constants.dart';
 import 'package:flutter/material.dart';
 
 import '../models/user_model.dart';
@@ -76,13 +77,13 @@ class _SalesDashboardState extends State<SalesDashboard> {
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Penjualan',
                       style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.bold,
-                        color: _ink,
+                        color: context.adaptiveColor(_ink),
                       ),
                     ),
                   ),
@@ -95,7 +96,7 @@ class _SalesDashboardState extends State<SalesDashboard> {
               ),
               Text(
                 '${_date(start)} ${start.year} – ${_date(end)} ${end.year} · WIB',
-                style: const TextStyle(color: _muted),
+                style: TextStyle(color: context.adaptiveColor(_muted)),
               ),
               const SizedBox(height: 12),
               Wrap(
@@ -228,7 +229,7 @@ class _SalesDashboardState extends State<SalesDashboard> {
                 _title(step == 1 ? 'Omzet harian' : 'Omzet mingguan'),
                 Text(
                   '$periodLabel · ${rp(buckets[selected])}',
-                  style: const TextStyle(color: _purple),
+                  style: TextStyle(color: context.adaptiveColor(_purple)),
                 ),
                 const SizedBox(height: 18),
                 Row(
@@ -321,7 +322,7 @@ class _SalesDashboardState extends State<SalesDashboard> {
                               ? 0
                               : entry.value / ranking.first.value,
                           color: _purple,
-                          backgroundColor: const Color(0xFFEFEAF5),
+                          backgroundColor: context.adaptiveColor(const Color(0xFFEFEAF5)),
                           minHeight: 6,
                         ),
                       ],
@@ -337,17 +338,17 @@ class _SalesDashboardState extends State<SalesDashboard> {
 
   Widget _title(String text) => Text(
     text,
-    style: const TextStyle(
+    style: TextStyle(
       fontSize: 18,
       fontWeight: FontWeight.bold,
-      color: _ink,
+      color: context.adaptiveColor(_ink),
     ),
   );
-  Widget _panel({required Widget child, Color color = Colors.white}) =>
+  Widget _panel({required Widget child, Color? color}) =>
       Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: color,
+          color: color ?? context.panelColor,
           borderRadius: BorderRadius.circular(16),
         ),
         child: child,

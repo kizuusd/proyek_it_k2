@@ -1,8 +1,44 @@
 import 'package:flutter/material.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
 import 'constants.dart';
 
 class AppTheme {
+  static final mode = ValueNotifier(ThemeMode.light);
+
+  static Future<void> restore() async {
+    final prefs = await SharedPreferences.getInstance();
+    mode.value = prefs.getBool('dark_mode') == true ? ThemeMode.dark : ThemeMode.light;
+  }
+
+  static Future<void> setDark(bool enabled) async {
+    mode.value = enabled ? ThemeMode.dark : ThemeMode.light;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('dark_mode', enabled);
+  }
+
+  static final darkTheme = ThemeData(
+    brightness: Brightness.dark,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: kAccentColor,
+      brightness: Brightness.dark,
+      surface: const Color(0xFF192434),
+      primary: const Color(0xFFA7C9FF),
+    ),
+    scaffoldBackgroundColor: const Color(0xFF0F1723),
+    fontFamily: 'Muli',
+    inputDecorationTheme: const InputDecorationTheme(
+      floatingLabelBehavior: FloatingLabelBehavior.always,
+      border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: const Color(0xFF285BA5), foregroundColor: Colors.white,
+        minimumSize: const Size(88, 48),
+      ),
+    ),
+  );
+
   static ThemeData lightTheme(BuildContext context) {
     return ThemeData(
       scaffoldBackgroundColor: Colors.white,

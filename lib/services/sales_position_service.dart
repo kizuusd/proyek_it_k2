@@ -20,6 +20,8 @@ class SalesPosition {
     this.recordedAt,
     this.source,
     this.attendance,
+    this.breakStarted,
+    this.offRoute = false,
   });
 
   factory SalesPosition.fromJson(Map<String, dynamic> json) {
@@ -27,6 +29,9 @@ class SalesPosition {
     final accuracy = (json['accuracy'] as num?)?.toDouble();
     return SalesPosition(
       id: id,
+      breakStarted: json['break_seconds'] == null ? null
+          : DateTime.now().subtract(Duration(seconds: json['break_seconds'] as int)),
+      offRoute: json['off_route'] == true,
       name: json['name'] as String,
       salesCode:
           (json['kode_sales'] as String?) ??
@@ -46,6 +51,8 @@ class SalesPosition {
     );
   }
 
+  final DateTime? breakStarted;
+  final bool offRoute;
   final int id;
   final String name;
   final String salesCode;
@@ -65,6 +72,16 @@ class SalesPositionException implements Exception {
   final String message;
 }
 
+class BreakStatus {
+  BreakStatus(this.seconds, this.running) : received = DateTime.now();
+  final int seconds;
+  final bool running;
+  final DateTime received;
+
+  int remainingAt(DateTime now) =>
+      (seconds - (running ? now.difference(received).inSeconds : 0)).clamp(0, 3600);
+}
+
 class SalesPositionService {
   const SalesPositionService();
 
@@ -81,6 +98,21 @@ class SalesPositionService {
     return (body['data'] as List).map((row) {
       return SalesPosition.fromJson(row as Map<String, dynamic>);
     }).toList();
+  }
+
+  Future<BreakStatus> dailyBreak({bool? active}) async {
+    final headers = await _headers();
+    final baseUrl = await AuthService.resolveBaseUrl();
+    final uri = Uri.parse('$baseUrl/monitoring/break');
+    final response = await (active == null
+        ? http.get(uri, headers: headers)
+        : http.put(uri, headers: {...headers, 'Content-Type': 'application/json'},
+            body: jsonEncode({'active': active}))).timeout(const Duration(seconds: 8));
+    if (response.statusCode == 409) {
+      throw SalesPositionException(jsonDecode(response.body)['message'] as String);
+    }
+    final data = _decode(response, 200);
+    return BreakStatus(data['remaining_seconds'] as int, data['active'] == true || data['overdue'] == true);
   }
 
   Future<void> savePosition({

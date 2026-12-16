@@ -6,6 +6,7 @@ import '../../constants.dart';
 import '../../models/user_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/auth_service.dart';
+import '../../services/session_service.dart';
 import '../../services/inventory_service.dart';
 import '../../widgets/report_date_filter.dart';
 import '../../widgets/user_avatar.dart';
@@ -173,6 +174,37 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
     }
 
     setState(() => _isSubmitting = true);
+
+    final editing = _editing;
+    if (editing != null) {
+      final dialog = ModalRoute.of(_dialogFormKey.currentContext!);
+      try {
+        final token = await SessionService().getToken();
+        final url = await AuthService.resolveBaseUrl();
+        final response = await http.patch(Uri.parse('$url/stock-requests/${editing.id}'),
+          headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+          body: jsonEncode({'product_id': selectedProd.id, 'jenis': StockRequestItem.jenisToApi(_selectedJenis),
+            'qty_diajukan': qty, 'alasan': alasanText})).timeout(const Duration(seconds: 8));
+        final body = jsonDecode(response.body);
+        if (response.statusCode != 200) {
+          _editError = body['message'] ?? 'Koreksi gagal disimpan.';
+          return;
+        }
+        final revised = StockRequestItem.fromJson(body['data']);
+        final cached = await InventoryService.loadCachedRequests();
+        cached.removeWhere((r) => r.id == editing.id);
+        await InventoryService.saveCachedRequests([revised, ...cached]);
+        if (!mounted) return;
+        _requests = [revised, ..._requests.where((r) => r.id != editing.id)];
+        if (dialog?.isCurrent == true) Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Koreksi terkirim. Menunggu persetujuan.')));
+      } catch (_) {
+        _editError = 'Gagal menyimpan koreksi. Periksa koneksi dan coba lagi.';
+      } finally {
+        if (mounted) setState(() => _isSubmitting = false);
+      }
+      return;
+    }
 
     final now = DateTime.now();
     const months = [
@@ -520,19 +552,19 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.cancel_rounded, color: Color(0xFFDC2626)),
-            SizedBox(width: 8),
+            Icon(Icons.cancel_rounded, color: context.adaptiveColor(const Color(0xFFDC2626))),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
                 'Tolak Pengajuan Barang',
                 style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
-                    color: kTextColor),
+                    color: context.inkColor),
               ),
             ),
           ],
@@ -545,7 +577,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
             children: [
               Text(
                 'Masukkan alasan penolakan untuk pengajuan "${item.namaBarang}" (${item.qtyDiajukan} ${item.satuan}) dari ${item.salesName}:',
-                style: const TextStyle(fontSize: 13, color: kTextColor),
+                style: TextStyle(fontSize: 13, color: context.inkColor),
               ),
               const SizedBox(height: 12),
               TextFormField(
@@ -572,7 +604,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal', style: TextStyle(color: kSecondaryColor)),
+            child: Text('Batal', style: TextStyle(color: context.mutedColor)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -634,14 +666,14 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         titlePadding: const EdgeInsets.fromLTRB(20, 18, 12, 0),
         title: Row(
           children: [
             Icon(
               isManager ? Icons.fact_check_rounded : Icons.inventory_2_rounded,
-              color: const Color(0xFF1D4ED8),
+              color: context.adaptiveColor(const Color(0xFF1D4ED8)),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -649,10 +681,10 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                 isManager
                     ? 'Penerimaan & Verifikasi Pengajuan Barang'
                     : 'Detail Pengajuan Barang',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
-                  color: kTextColor,
+                  color: context.inkColor,
                 ),
               ),
             ),
@@ -674,9 +706,9 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
+                    color: context.adaptiveColor(const Color(0xFFF8FAFC)),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                   ),
                   child: Row(
                     children: [
@@ -693,26 +725,26 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                           children: [
                             Text(
                               item.kategori,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF1E293B),
+                                color: context.adaptiveColor(const Color(0xFF1E293B)),
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               item.namaBarang,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF1D4ED8),
+                                color: context.adaptiveColor(const Color(0xFF1D4ED8)),
                               ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               'Kode: ${item.kodeBarang} • Pengaju: ${item.salesName}',
-                              style: const TextStyle(
-                                  fontSize: 12, color: kSecondaryColor),
+                              style: TextStyle(
+                                  fontSize: 12, color: context.mutedColor),
                             ),
                           ],
                         ),
@@ -802,37 +834,37 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                const Text(
+                Text(
                   'Alasan Pengajuan Sales:',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: kTextColor),
+                      color: context.inkColor),
                 ),
                 const SizedBox(height: 6),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
+                    color: context.adaptiveColor(const Color(0xFFF8FAFC)),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                   ),
                   child: Text(
                     item.alasan,
-                    style: const TextStyle(
-                        fontSize: 13, color: kTextColor, height: 1.4),
+                    style: TextStyle(
+                        fontSize: 13, color: context.inkColor, height: 1.4),
                   ),
                 ),
                 if (item.catatanAdmin != null &&
                     item.catatanAdmin!.isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  const Text(
+                  Text(
                     'Catatan Admin / Owner:',
                     style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: kTextColor),
+                        color: context.inkColor),
                   ),
                   const SizedBox(height: 6),
                   Container(
@@ -840,13 +872,13 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: item.status == StatusPengajuanStok.ditolak
-                          ? const Color(0xFFFEF2F2)
-                          : const Color(0xFFEFF6FF),
+                          ? context.adaptiveColor(const Color(0xFFFEF2F2))
+                          : context.adaptiveColor(const Color(0xFFEFF6FF)),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: item.status == StatusPengajuanStok.ditolak
-                            ? const Color(0xFFFECACA)
-                            : const Color(0xFFBFDBFE),
+                            ? context.adaptiveColor(const Color(0xFFFECACA))
+                            : context.adaptiveColor(const Color(0xFFBFDBFE)),
                       ),
                     ),
                     child: Text(
@@ -854,8 +886,8 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                       style: TextStyle(
                         fontSize: 12.5,
                         color: item.status == StatusPengajuanStok.ditolak
-                            ? const Color(0xFFB91C1C)
-                            : const Color(0xFF1E40AF),
+                            ? context.adaptiveColor(const Color(0xFFB91C1C))
+                            : context.adaptiveColor(const Color(0xFF1E40AF)),
                       ),
                     ),
                   ),
@@ -864,12 +896,12 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                   const SizedBox(height: 18),
                   const Divider(),
                   const SizedBox(height: 10),
-                  const Text(
+                  Text(
                     'Panel Persetujuan & Penambahan Stok (Admin / Owner)',
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF1E3A5F),
+                      color: context.adaptiveColor(const Color(0xFF1E3A5F)),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -933,7 +965,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
           if (isManager) ...[
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFDC2626),
+                foregroundColor: context.adaptiveColor(const Color(0xFFDC2626)),
                 side: const BorderSide(color: Color(0xFFDC2626)),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10)),
@@ -999,10 +1031,10 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
-        color: highlight ? const Color(0xFFEFF6FF) : Colors.white,
+        color: highlight ? context.adaptiveColor(const Color(0xFFEFF6FF)) : context.panelColor,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: highlight ? const Color(0xFF93C5FD) : const Color(0xFFE2E8F0),
+          color: highlight ? context.adaptiveColor(const Color(0xFF93C5FD)) : context.adaptiveColor(const Color(0xFFE2E8F0)),
         ),
       ),
       child: Column(
@@ -1010,7 +1042,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
         children: [
           Text(
             label,
-            style: const TextStyle(fontSize: 10.5, color: kSecondaryColor),
+            style: TextStyle(fontSize: 10.5, color: context.mutedColor),
           ),
           const SizedBox(height: 4),
           Text(
@@ -1018,7 +1050,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.bold,
-              color: highlight ? const Color(0xFF1D4ED8) : kTextColor,
+              color: highlight ? context.adaptiveColor(const Color(0xFF1D4ED8)) : context.inkColor,
             ),
           ),
         ],
@@ -1026,11 +1058,20 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
     );
   }
 
-  void _openAjukanPengajuanModal() {
+  StockRequestItem? _editing;
+  String? _editError;
+
+  void _openAjukanPengajuanModal([StockRequestItem? item]) {
+    _editing = item;
+    _editError = null;
     setState(() {
       _selectedJenis = JenisPengajuanStok.tambah;
-      _qtyCtrl.clear();
-      _alasanCtrl.clear();
+      _qtyCtrl.text = item?.qtyDiajukan.toString() ?? '';
+      _alasanCtrl.text = item?.alasan ?? '';
+      if (item != null) {
+        _selectedJenis = item.jenis;
+        _selectedProductId = item.productId ?? 0;
+      }
       if (_products.isNotEmpty &&
           !_products.any((p) => p.id == _selectedProductId)) {
         _selectedProductId = _products.first.id;
@@ -1049,7 +1090,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
             child: SingleChildScrollView(
               child: _buildAjukanPengajuanCombinedSection(
                 isInsideDialog: true,
-                onDialogStateChanged: () => setDialogState(() {}),
+                onDialogStateChanged: () { if (ctx.mounted) setDialogState(() {}); },
               ),
             ),
           ),
@@ -1082,36 +1123,36 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F5F9),
+      backgroundColor: context.pageColor,
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: kTextColor),
+          icon: Icon(Icons.arrow_back_rounded, color: context.inkColor),
           tooltip: 'Kembali ke Dashboard',
           onPressed: _backToDashboard,
         ),
         title: Text(
           isManager ? 'Penerimaan Pengajuan Barang' : 'Pengajuan Barang Sales',
-          style: const TextStyle(
-            color: kTextColor,
+          style: TextStyle(
+            color: context.inkColor,
             fontWeight: FontWeight.bold,
             fontSize: 18,
           ),
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         elevation: 0.5,
-        iconTheme: const IconThemeData(color: kTextColor),
+        iconTheme: IconThemeData(color: context.inkColor),
         actions: [
           IconButton(
             tooltip: 'Muat Ulang Data',
             onPressed: _isLoading ? null : _loadAllData,
             icon: _isLoading
-                ? const SizedBox(
+                ? SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2, color: kPrimaryColor),
+                        strokeWidth: 2, color: context.actionColor),
                   )
-                : const Icon(Icons.refresh_rounded, color: kTextColor),
+                : Icon(Icons.refresh_rounded, color: context.inkColor),
           ),
           Padding(
             padding: const EdgeInsets.only(right: 12, left: 4),
@@ -1133,6 +1174,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (!isManager) _buildPengajuanTableCard(filteredRequests, false),
               _buildSalesProfileBanner(user, isManager),
               const SizedBox(height: 14),
               if (isManager) ...[
@@ -1144,7 +1186,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                 _buildManagerStatsCards(requests),
                 const SizedBox(height: 14),
               ],
-              _buildPengajuanTableCard(filteredRequests, isManager),
+              if (isManager) _buildPengajuanTableCard(filteredRequests, true),
             ],
           ),
         ),
@@ -1171,28 +1213,28 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
             count: '$total',
             icon: Icons.all_inbox_rounded,
             color: const Color(0xFF1D4ED8),
-            bgColor: const Color(0xFFEFF6FF),
+            bgColor: context.adaptiveColor(const Color(0xFFEFF6FF)),
           ),
           _buildStatCard(
             title: 'Menunggu',
             count: '$pending',
             icon: Icons.hourglass_top_rounded,
             color: const Color(0xFFD97706),
-            bgColor: const Color(0xFFFFFBEB),
+            bgColor: context.adaptiveColor(const Color(0xFFFFFBEB)),
           ),
           _buildStatCard(
             title: 'Diterima',
             count: '$approved',
             icon: Icons.check_circle_rounded,
             color: const Color(0xFF15803D),
-            bgColor: const Color(0xFFDCFCE7),
+            bgColor: context.adaptiveColor(const Color(0xFFDCFCE7)),
           ),
           _buildStatCard(
             title: 'Ditolak',
             count: '$rejected',
             icon: Icons.cancel_rounded,
             color: const Color(0xFFDC2626),
-            bgColor: const Color(0xFFFEE2E2),
+            bgColor: context.adaptiveColor(const Color(0xFFFEE2E2)),
           ),
         ];
 
@@ -1232,9 +1274,9 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.panelColor,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -1261,9 +1303,9 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: Color(0xFF64748B),
+                    color: context.adaptiveColor(const Color(0xFF64748B)),
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -1297,9 +1339,9 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
   }
 
   Color _roleLightColor(UserModel? user) {
-    if (user?.isSuperAdmin == true) return const Color(0xFFF3E8FF);
-    if (user?.isAdmin == true) return const Color(0xFFEFF6FF);
-    return const Color(0xFFECFDF5);
+    if (user?.isSuperAdmin == true) return context.adaptiveColor(const Color(0xFFF3E8FF));
+    if (user?.isAdmin == true) return context.adaptiveColor(const Color(0xFFEFF6FF));
+    return context.adaptiveColor(const Color(0xFFECFDF5));
   }
 
   LinearGradient _roleGradient(UserModel? user) {
@@ -1354,15 +1396,15 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
           children: [
             Container(
               padding: const EdgeInsets.all(2),
-              decoration: const BoxDecoration(
-                color: Colors.white,
+              decoration: BoxDecoration(
+                color: context.panelColor,
                 shape: BoxShape.circle,
               ),
               child: UserAvatar(
                 photoUrl: user?.photoUrl,
                 name: userName,
                 radius: 24,
-                backgroundColor: Colors.white,
+                backgroundColor: context.panelColor,
                 textColor: roleColor,
               ),
             ),
@@ -1469,20 +1511,20 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         titlePadding: const EdgeInsets.fromLTRB(20, 18, 12, 0),
         title: Row(
           children: [
-            Icon(Icons.badge_outlined, color: roleColor),
+            Icon(Icons.badge_outlined, color: context.adaptiveColor(roleColor)),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 profileLabel,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16.5,
                   fontWeight: FontWeight.bold,
-                  color: kTextColor,
+                  color: context.inkColor,
                 ),
               ),
             ),
@@ -1501,7 +1543,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: roleColor, width: 2),
+                border: Border.all(color: context.adaptiveColor(roleColor), width: 2),
               ),
               child: UserAvatar(
                 photoUrl: user?.photoUrl,
@@ -1513,10 +1555,10 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
             Text(
               userName,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
-                color: kTextColor,
+                color: context.inkColor,
               ),
             ),
             const SizedBox(height: 6),
@@ -1531,7 +1573,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  color: roleColor,
+                  color: context.adaptiveColor(roleColor),
                 ),
               ),
             ),
@@ -1540,23 +1582,23 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: context.adaptiveColor(const Color(0xFFF8FAFC)),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.email_outlined,
-                          size: 16, color: kSecondaryColor),
+                      Icon(Icons.email_outlined,
+                          size: 16, color: context.mutedColor),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           userEmail,
-                          style: const TextStyle(
-                              fontSize: 12.5, color: kTextColor),
+                          style: TextStyle(
+                              fontSize: 12.5, color: context.inkColor),
                         ),
                       ),
                     ],
@@ -1564,14 +1606,14 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      const Icon(Icons.phone_outlined,
-                          size: 16, color: kSecondaryColor),
+                      Icon(Icons.phone_outlined,
+                          size: 16, color: context.mutedColor),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           userPhone,
-                          style: const TextStyle(
-                              fontSize: 12.5, color: kTextColor),
+                          style: TextStyle(
+                              fontSize: 12.5, color: context.inkColor),
                         ),
                       ),
                     ],
@@ -1622,9 +1664,9 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
 
         return Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.panelColor,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.03),
@@ -1656,7 +1698,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                           isManager
                               ? Icons.fact_check_outlined
                               : Icons.inventory_2_outlined,
-                          color: roleColor,
+                          color: context.adaptiveColor(roleColor),
                           size: 24,
                         ),
                       ),
@@ -1666,10 +1708,10 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                           isManager
                               ? 'Penerimaan Pengajuan Barang'
                               : 'Pengajuan Stok',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF0F172A),
+                            color: context.adaptiveColor(const Color(0xFF0F172A)),
                           ),
                         ),
                       ),
@@ -1719,12 +1761,12 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                           decoration: BoxDecoration(
                             color: active
                                 ? roleColor
-                                : const Color(0xFFF1F5F9),
+                                : context.adaptiveColor(const Color(0xFFF1F5F9)),
                             borderRadius: BorderRadius.circular(24),
                             border: Border.all(
                               color: active
                                   ? roleColor
-                                  : const Color(0xFFE2E8F0),
+                                  : context.adaptiveColor(const Color(0xFFE2E8F0)),
                             ),
                           ),
                           child: Text(
@@ -1734,7 +1776,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                               fontWeight: FontWeight.w600,
                               color: active
                                   ? Colors.white
-                                  : const Color(0xFF475569),
+                                  : context.adaptiveColor(const Color(0xFF475569)),
                             ),
                           ),
                         ),
@@ -1749,87 +1791,87 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
+                    color: context.adaptiveColor(const Color(0xFFF8FAFC)),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                   ),
                   child: Row(
                     children: [
-                      const SizedBox(
+                      SizedBox(
                         width: 28,
                         child: Text(
                           'No',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF475569),
+                            color: context.adaptiveColor(const Color(0xFF475569)),
                           ),
                         ),
                       ),
-                      const Expanded(
+                      Expanded(
                         flex: 3,
                         child: Text(
                           'Tanggal Pengajuan',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF475569),
+                            color: context.adaptiveColor(const Color(0xFF475569)),
                           ),
                         ),
                       ),
-                      const Expanded(
+                      Expanded(
                         flex: 4,
                         child: Text(
                           'Barang',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF475569),
+                            color: context.adaptiveColor(const Color(0xFF475569)),
                           ),
                         ),
                       ),
-                      const Expanded(
+                      Expanded(
                         flex: 2,
                         child: Text(
                           'Jenis',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF475569),
+                            color: context.adaptiveColor(const Color(0xFF475569)),
                           ),
                         ),
                       ),
-                      const Expanded(
+                      Expanded(
                         flex: 2,
                         child: Text(
                           'Jumlah',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF475569),
+                            color: context.adaptiveColor(const Color(0xFF475569)),
                           ),
                         ),
                       ),
-                      const Expanded(
+                      Expanded(
                         flex: 3,
                         child: Text(
                           'Status',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF475569),
+                            color: context.adaptiveColor(const Color(0xFF475569)),
                           ),
                         ),
                       ),
                       SizedBox(
                         width: isManager ? 175 : 112,
-                        child: const Text(
+                        child: Text(
                           'Aksi',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF475569),
+                            color: context.adaptiveColor(const Color(0xFF475569)),
                           ),
                         ),
                       ),
@@ -1845,13 +1887,13 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                     child: Column(
                       children: [
                         Icon(Icons.inbox_outlined,
-                            size: 42, color: Colors.grey.shade400),
+                            size: 42, color: context.adaptiveColor(Colors.grey.shade400)),
                         const SizedBox(height: 8),
-                        const Text(
+                        Text(
                           'Belum ada data pengajuan stok pada filter ini.',
                           textAlign: TextAlign.center,
                           style:
-                              TextStyle(color: kSecondaryColor, fontSize: 13),
+                              TextStyle(color: context.mutedColor, fontSize: 13),
                         ),
                       ],
                     ),
@@ -1874,7 +1916,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: filteredRequests.length,
                   separatorBuilder: (_, __) =>
-                      const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                      Divider(height: 1, color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                   itemBuilder: (context, index) {
                     final item = filteredRequests[index];
                     return _buildRequestRow(index + 1, item, isManager);
@@ -1892,9 +1934,9 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: context.adaptiveColor(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1904,16 +1946,16 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: context.panelColor,
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: const Color(0xFFCBD5E1)),
+                  border: Border.all(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
                 ),
                 child: Text(
                   '#$rowNum • ${item.tanggalPengajuan}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF334155),
+                    color: context.adaptiveColor(const Color(0xFF334155)),
                   ),
                 ),
               ),
@@ -1924,12 +1966,12 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                 width: 28,
                 height: 28,
                 child: PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert,
-                      size: 18, color: Color(0xFF64748B)),
+                  icon: Icon(Icons.more_vert,
+                      size: 18, color: context.adaptiveColor(const Color(0xFF64748B))),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                   onSelected: (val) {
-                    if (val == 'detail') {
+                    if (val == 'edit') { _openAjukanPengajuanModal(item); } else if (val == 'detail') {
                       _showDetailAndActionDialog(item, isManager: isManager);
                     } else if (val == 'approve') {
                       _approveRequestByManager(item);
@@ -1940,39 +1982,41 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                     }
                   },
                   itemBuilder: (ctx) => [
-                    const PopupMenuItem(
+                    if (!isManager && item.status != StatusPengajuanStok.disetujui)
+                      const PopupMenuItem(value: 'edit', child: Text('Koreksi Pengajuan')),
+                    PopupMenuItem(
                       value: 'detail',
                       child: Row(
                         children: [
                           Icon(Icons.visibility_outlined,
-                              size: 18, color: Color(0xFF1D4ED8)),
-                          SizedBox(width: 8),
-                          Text('Lihat Detail'),
+                              size: 18, color: context.adaptiveColor(const Color(0xFF1D4ED8))),
+                          const SizedBox(width: 8),
+                          const Text('Lihat Detail'),
                         ],
                       ),
                     ),
                     if (isManager &&
                         item.status != StatusPengajuanStok.disetujui)
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'approve',
                         child: Row(
                           children: [
                             Icon(Icons.check_circle_outline,
-                                size: 18, color: Color(0xFF15803D)),
-                            SizedBox(width: 8),
-                            Text('Setujui & Tambah Stok'),
+                                size: 18, color: context.adaptiveColor(const Color(0xFF15803D))),
+                            const SizedBox(width: 8),
+                            const Text('Setujui & Tambah Stok'),
                           ],
                         ),
                       ),
                     if (isManager && item.status != StatusPengajuanStok.ditolak)
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'reject',
                         child: Row(
                           children: [
                             Icon(Icons.cancel_outlined,
-                                size: 18, color: Color(0xFFDC2626)),
-                            SizedBox(width: 8),
-                            Text('Tolak Pengajuan'),
+                                size: 18, color: context.adaptiveColor(const Color(0xFFDC2626))),
+                            const SizedBox(width: 8),
+                            const Text('Tolak Pengajuan'),
                           ],
                         ),
                       ),
@@ -2011,10 +2055,10 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                   children: [
                     Text(
                       item.namaBarang,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF0F172A),
+                        color: context.adaptiveColor(const Color(0xFF0F172A)),
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -2022,8 +2066,8 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                       isManager
                           ? '${item.kategori} • Oleh: ${item.salesName}'
                           : 'Kategori: ${item.kategori}',
-                      style: const TextStyle(
-                          fontSize: 11.5, color: Color(0xFF64748B)),
+                      style: TextStyle(
+                          fontSize: 11.5, color: context.adaptiveColor(const Color(0xFF64748B))),
                     ),
                   ],
                 ),
@@ -2034,9 +2078,9 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.panelColor,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
             ),
             child: Row(
               children: [
@@ -2045,10 +2089,10 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                 Expanded(
                   child: Text(
                     'Jumlah: ${item.qtyDiajukan} ${item.satuan}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF0F172A),
+                      color: context.adaptiveColor(const Color(0xFF0F172A)),
                     ),
                   ),
                 ),
@@ -2056,8 +2100,8 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                   height: 30,
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF1D4ED8),
-                      side: const BorderSide(color: Color(0xFF93C5FD)),
+                      foregroundColor: context.adaptiveColor(const Color(0xFF1D4ED8)),
+                      side: BorderSide(color: context.adaptiveColor(const Color(0xFF93C5FD))),
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -2084,14 +2128,14 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFFFEF2F2),
+                color: context.adaptiveColor(const Color(0xFFFEF2F2)),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFFFECACA)),
+                border: Border.all(color: context.adaptiveColor(const Color(0xFFFECACA))),
               ),
               child: Text(
                 'Alasan Penolakan: "${item.catatanAdmin}"',
                 style:
-                    const TextStyle(fontSize: 11.5, color: Color(0xFFB91C1C)),
+                    TextStyle(fontSize: 11.5, color: context.adaptiveColor(const Color(0xFFB91C1C))),
               ),
             ),
           ],
@@ -2102,8 +2146,8 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                 Expanded(
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFDC2626),
-                      side: const BorderSide(color: Color(0xFFFECACA)),
+                      foregroundColor: context.adaptiveColor(const Color(0xFFDC2626)),
+                      side: BorderSide(color: context.adaptiveColor(const Color(0xFFFECACA))),
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8)),
@@ -2159,10 +2203,10 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                 width: 28,
                 child: Text(
                   '$rowNum',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF334155),
+                    color: context.adaptiveColor(const Color(0xFF334155)),
                   ),
                 ),
               ),
@@ -2173,17 +2217,17 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                   children: [
                     Text(
                       item.tanggalPengajuan,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w500,
-                        color: Color(0xFF1E293B),
+                        color: context.adaptiveColor(const Color(0xFF1E293B)),
                       ),
                     ),
                     if (isManager)
                       Text(
                         item.salesName,
-                        style: const TextStyle(
-                            fontSize: 10.5, color: kSecondaryColor),
+                        style: TextStyle(
+                            fontSize: 10.5, color: context.mutedColor),
                       ),
                   ],
                 ),
@@ -2206,19 +2250,19 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                         children: [
                           Text(
                             item.kategori,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF0F172A),
+                              color: context.adaptiveColor(const Color(0xFF0F172A)),
                             ),
                           ),
                           Text(
                             item.namaBarang,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
-                              color: Color(0xFF64748B),
+                              color: context.adaptiveColor(const Color(0xFF64748B)),
                             ),
                           ),
                         ],
@@ -2241,16 +2285,16 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                   children: [
                     Text(
                       '${item.qtyDiajukan}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF0F172A),
+                        color: context.adaptiveColor(const Color(0xFF0F172A)),
                       ),
                     ),
                     Text(
                       item.satuan,
-                      style: const TextStyle(
-                          fontSize: 11, color: Color(0xFF64748B)),
+                      style: TextStyle(
+                          fontSize: 11, color: context.adaptiveColor(const Color(0xFF64748B))),
                     ),
                   ],
                 ),
@@ -2299,7 +2343,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                         const SizedBox(width: 6),
                         OutlinedButton(
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFFDC2626),
+                            foregroundColor: context.adaptiveColor(const Color(0xFFDC2626)),
                             side: const BorderSide(color: Color(0xFFFCA5A5)),
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 8, vertical: 7),
@@ -2322,8 +2366,8 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                           height: 30,
                           child: OutlinedButton(
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF1D4ED8),
-                              side: const BorderSide(color: Color(0xFF93C5FD)),
+                              foregroundColor: context.adaptiveColor(const Color(0xFF1D4ED8)),
+                              side: BorderSide(color: context.adaptiveColor(const Color(0xFF93C5FD))),
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 10),
                               minimumSize: Size.zero,
@@ -2347,12 +2391,12 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                         width: 28,
                         height: 28,
                         child: PopupMenuButton<String>(
-                          icon: const Icon(Icons.more_vert,
-                              size: 18, color: Color(0xFF64748B)),
+                          icon: Icon(Icons.more_vert,
+                              size: 18, color: context.adaptiveColor(const Color(0xFF64748B))),
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
                           onSelected: (val) {
-                            if (val == 'detail') {
+                            if (val == 'edit') { _openAjukanPengajuanModal(item); } else if (val == 'detail') {
                               _showDetailAndActionDialog(item,
                                   isManager: isManager);
                             } else if (val == 'approve') {
@@ -2364,40 +2408,42 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                             }
                           },
                           itemBuilder: (ctx) => [
-                            const PopupMenuItem(
+                    if (!isManager && item.status != StatusPengajuanStok.disetujui)
+                      const PopupMenuItem(value: 'edit', child: Text('Koreksi Pengajuan')),
+                            PopupMenuItem(
                               value: 'detail',
                               child: Row(
                                 children: [
                                   Icon(Icons.visibility_outlined,
-                                      size: 18, color: Color(0xFF1D4ED8)),
-                                  SizedBox(width: 8),
-                                  Text('Lihat Detail'),
+                                      size: 18, color: context.adaptiveColor(const Color(0xFF1D4ED8))),
+                                  const SizedBox(width: 8),
+                                  const Text('Lihat Detail'),
                                 ],
                               ),
                             ),
                             if (isManager &&
                                 item.status != StatusPengajuanStok.disetujui)
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: 'approve',
                                 child: Row(
                                   children: [
                                     Icon(Icons.check_circle_outline,
-                                        size: 18, color: Color(0xFF15803D)),
-                                    SizedBox(width: 8),
-                                    Text('Setujui & Tambah Stok'),
+                                        size: 18, color: context.adaptiveColor(const Color(0xFF15803D))),
+                                    const SizedBox(width: 8),
+                                    const Text('Setujui & Tambah Stok'),
                                   ],
                                 ),
                               ),
                             if (isManager &&
                                 item.status != StatusPengajuanStok.ditolak)
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: 'reject',
                                 child: Row(
                                   children: [
                                     Icon(Icons.cancel_outlined,
-                                        size: 18, color: Color(0xFFDC2626)),
-                                    SizedBox(width: 8),
-                                    Text('Tolak Pengajuan'),
+                                        size: 18, color: context.adaptiveColor(const Color(0xFFDC2626))),
+                                    const SizedBox(width: 8),
+                                    const Text('Tolak Pengajuan'),
                                   ],
                                 ),
                               ),
@@ -2428,22 +2474,22 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: context.adaptiveColor(const Color(0xFFF8FAFC)),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.info_outline,
-                      size: 15, color: Color(0xFF1D4ED8)),
+                  Icon(Icons.info_outline,
+                      size: 15, color: context.adaptiveColor(const Color(0xFF1D4ED8))),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Alasan: "${item.alasan}"',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 11.5, color: Color(0xFF475569)),
+                      style: TextStyle(
+                          fontSize: 11.5, color: context.adaptiveColor(const Color(0xFF475569))),
                     ),
                   ),
                 ],
@@ -2457,22 +2503,22 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFFFEF2F2),
+                color: context.adaptiveColor(const Color(0xFFFEF2F2)),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFFECACA)),
+                border: Border.all(color: context.adaptiveColor(const Color(0xFFFECACA))),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.cancel_outlined,
-                      size: 15, color: Color(0xFFDC2626)),
+                  Icon(Icons.cancel_outlined,
+                      size: 15, color: context.adaptiveColor(const Color(0xFFDC2626))),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Alasan Penolakan: "${item.catatanAdmin}"',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 11.5, color: Color(0xFFB91C1C)),
+                      style: TextStyle(
+                          fontSize: 11.5, color: context.adaptiveColor(const Color(0xFFB91C1C))),
                     ),
                   ),
                 ],
@@ -2491,17 +2537,17 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
 
     switch (jenis) {
       case JenisPengajuanStok.tambah:
-        bg = const Color(0xFFDCFCE7);
+        bg = context.adaptiveColor(const Color(0xFFDCFCE7));
         fg = const Color(0xFF15803D);
         text = 'Tambah';
         break;
       case JenisPengajuanStok.kurang:
-        bg = const Color(0xFFFEE2E2);
+        bg = context.adaptiveColor(const Color(0xFFFEE2E2));
         fg = const Color(0xFFDC2626);
         text = 'Kurang';
         break;
       case JenisPengajuanStok.retur:
-        bg = const Color(0xFFFEF3C7);
+        bg = context.adaptiveColor(const Color(0xFFFEF3C7));
         fg = const Color(0xFFB45309);
         text = 'Retur';
         break;
@@ -2531,17 +2577,17 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
 
     switch (status) {
       case StatusPengajuanStok.menunggu:
-        bg = const Color(0xFFFEF3C7);
+        bg = context.adaptiveColor(const Color(0xFFFEF3C7));
         fg = const Color(0xFFD97706);
         text = 'Menunggu';
         break;
       case StatusPengajuanStok.disetujui:
-        bg = const Color(0xFFDCFCE7);
+        bg = context.adaptiveColor(const Color(0xFFDCFCE7));
         fg = const Color(0xFF15803D);
         text = 'Disetujui';
         break;
       case StatusPengajuanStok.ditolak:
-        bg = const Color(0xFFFEE2E2);
+        bg = context.adaptiveColor(const Color(0xFFFEE2E2));
         fg = const Color(0xFFDC2626);
         text = 'Ditolak';
         break;
@@ -2617,9 +2663,9 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.panelColor,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
@@ -2637,19 +2683,19 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Ajukan Pengajuan Barang',
+                    _editing == null ? 'Ajukan Pengajuan Barang' : 'Koreksi ${_editing!.kodePengajuan}',
                     style: TextStyle(
                       fontSize: 16.5,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF0F172A),
+                      color: context.adaptiveColor(const Color(0xFF0F172A)),
                     ),
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close,
-                      size: 20, color: Color(0xFF64748B)),
+                  icon: Icon(Icons.close,
+                      size: 20, color: context.adaptiveColor(const Color(0xFF64748B))),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                   onPressed: () {
@@ -2661,19 +2707,19 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
               ],
             ),
             const SizedBox(height: 10),
-            const Divider(height: 1, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, color: context.adaptiveColor(const Color(0xFFE2E8F0))),
             const SizedBox(height: 16),
-            const Row(
+            Row(
               children: [
                 Text(
                   'Pilih Barang ',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF1E293B),
+                    color: context.adaptiveColor(const Color(0xFF1E293B)),
                   ),
                 ),
-                Text('*',
+                const Text('*',
                     style: TextStyle(
                         color: Colors.red, fontWeight: FontWeight.bold)),
               ],
@@ -2685,22 +2731,22 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                   ? _selectedProductId
                   : (_products.isNotEmpty ? _products.first.id : null),
               isExpanded: true,
-              hint: const Text(
+              hint: Text(
                 'Pilih barang yang tersedia...',
-                style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                style: TextStyle(fontSize: 13, color: context.adaptiveColor(const Color(0xFF94A3B8))),
               ),
               decoration: InputDecoration(
                 filled: true,
-                fillColor: const Color(0xFFF8FAFC),
+                fillColor: context.adaptiveColor(const Color(0xFFF8FAFC)),
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                  borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                  borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
                 ),
               ),
               items: _products.map((prod) {
@@ -2720,10 +2766,10 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                         child: Text(
                           '${prod.kategori} - ${prod.namaBarang}',
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
-                            color: Color(0xFF0F172A),
+                            color: context.adaptiveColor(const Color(0xFF0F172A)),
                           ),
                         ),
                       ),
@@ -2745,17 +2791,17 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
               },
             ),
             const SizedBox(height: 16),
-            const Row(
+            Row(
               children: [
                 Text(
                   'Jenis Pengajuan ',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF1E293B),
+                    color: context.adaptiveColor(const Color(0xFF1E293B)),
                   ),
                 ),
-                Text('*',
+                const Text('*',
                     style: TextStyle(
                         color: Colors.red, fontWeight: FontWeight.bold)),
               ],
@@ -2778,17 +2824,17 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
               ],
             ),
             const SizedBox(height: 16),
-            const Row(
+            Row(
               children: [
                 Text(
                   'Jumlah ',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF1E293B),
+                    color: context.adaptiveColor(const Color(0xFF1E293B)),
                   ),
                 ),
-                Text('*',
+                const Text('*',
                     style: TextStyle(
                         color: Colors.red, fontWeight: FontWeight.bold)),
               ],
@@ -2802,21 +2848,21 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                     keyboardType: TextInputType.number,
                     style: const TextStyle(
                         fontSize: 14, fontWeight: FontWeight.bold),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       hintText: '5',
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: context.panelColor,
                       contentPadding:
-                          EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       border: OutlineInputBorder(
                         borderRadius:
-                            BorderRadius.horizontal(left: Radius.circular(10)),
-                        borderSide: BorderSide(color: Color(0xFFCBD5E1)),
+                            const BorderRadius.horizontal(left: Radius.circular(10)),
+                        borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius:
-                            BorderRadius.horizontal(left: Radius.circular(10)),
-                        borderSide: BorderSide(color: Color(0xFFCBD5E1)),
+                            const BorderRadius.horizontal(left: Radius.circular(10)),
+                        borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
                       ),
                     ),
                     validator: (v) {
@@ -2835,17 +2881,17 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
+                    color: context.adaptiveColor(const Color(0xFFF1F5F9)),
                     borderRadius: const BorderRadius.horizontal(
                         right: Radius.circular(10)),
-                    border: Border.all(color: const Color(0xFFCBD5E1)),
+                    border: Border.all(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
                   ),
                   child: Text(
                     selectedProd.satuan,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF475569),
+                      color: context.adaptiveColor(const Color(0xFF475569)),
                     ),
                   ),
                 ),
@@ -2853,17 +2899,17 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
             ),
             if (_selectedJenis == JenisPengajuanStok.retur) ...[
               const SizedBox(height: 16),
-              const Row(
+              Row(
                 children: [
                   Text(
                     'Alasan Retur ',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF1E293B),
+                      color: context.adaptiveColor(const Color(0xFF1E293B)),
                     ),
                   ),
-                  Text('*',
+                  const Text('*',
                       style: TextStyle(
                           color: Colors.red, fontWeight: FontWeight.bold)),
                 ],
@@ -2877,15 +2923,15 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                   hintText:
                       'Masukkan alasan retur barang (contoh: Kemasan rusak, kadaluarsa, dsb.)...',
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: context.panelColor,
                   contentPadding: const EdgeInsets.all(12),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                    borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                    borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
                   ),
                 ),
                 validator: (v) {
@@ -2897,6 +2943,12 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                 },
               ),
             ],
+            if (_editing != null && _selectedJenis == JenisPengajuanStok.tambah)
+              TextFormField(
+                controller: _alasanCtrl,
+                decoration: const InputDecoration(labelText: 'Catatan pengajuan'),
+              ),
+            if (_editError != null) Text(_editError!, style: const TextStyle(color: kDangerColor)),
             const SizedBox(height: 20),
             SizedBox(
               width: double.infinity,
@@ -2911,8 +2963,12 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                 ),
                 onPressed: _isSubmitting
                     ? null
-                    : () => _submitStockRequest(
-                        closeDialogOnSuccess: isInsideDialog),
+                    : () async {
+                        final submit = _submitStockRequest(closeDialogOnSuccess: isInsideDialog);
+                        onDialogStateChanged?.call();
+                        await submit;
+                        onDialogStateChanged?.call();
+                      },
                 icon: _isSubmitting
                     ? const SizedBox(
                         width: 16,
@@ -2923,7 +2979,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                     : const Icon(Icons.send_rounded,
                         size: 17, color: Colors.white),
                 label: Text(
-                  _isSubmitting ? 'Mengirim Pengajuan...' : 'Kirim Pengajuan',
+                  _isSubmitting ? 'Mengirim Pengajuan...' : _editing == null ? 'Kirim Pengajuan' : 'Kirim Koreksi',
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
@@ -2961,7 +3017,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                   : Icons.radio_button_off,
               size: 18,
               color:
-                  selected ? const Color(0xFF1D4ED8) : const Color(0xFF94A3B8),
+                  selected ? context.adaptiveColor(const Color(0xFF1D4ED8)) : context.adaptiveColor(const Color(0xFF94A3B8)),
             ),
             const SizedBox(width: 6),
             Text(
@@ -2970,8 +3026,8 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                 fontSize: 12.5,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
                 color: selected
-                    ? const Color(0xFF0F172A)
-                    : const Color(0xFF475569),
+                    ? context.adaptiveColor(const Color(0xFF0F172A))
+                    : context.adaptiveColor(const Color(0xFF475569)),
               ),
             ),
           ],
@@ -2983,9 +3039,9 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
   Widget _buildStokSaatIniPreviewCard(ProductItem selectedProd) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.panelColor,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -3014,18 +3070,18 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                   children: [
                     Text(
                       selectedProd.kategori,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF0F172A),
+                        color: context.adaptiveColor(const Color(0xFF0F172A)),
                       ),
                     ),
                     const SizedBox(height: 3),
                     Text(
                       selectedProd.namaBarang,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: Color(0xFF1D4ED8),
+                        color: context.adaptiveColor(const Color(0xFF1D4ED8)),
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -3039,37 +3095,37 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
+              color: context.adaptiveColor(const Color(0xFFF8FAFC)),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Stok Saat Ini (di Sales)',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF334155),
+                    color: context.adaptiveColor(const Color(0xFF334155)),
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   '${selectedProd.stokSales}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 30,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF1E3A8A),
+                    color: context.adaptiveColor(const Color(0xFF1E3A8A)),
                     height: 1.1,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   selectedProd.satuan,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
-                    color: Color(0xFF64748B),
+                    color: context.adaptiveColor(const Color(0xFF64748B)),
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -3081,34 +3137,34 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
+              color: context.adaptiveColor(const Color(0xFFEFF6FF)),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFDBEAFE)),
+              border: Border.all(color: context.adaptiveColor(const Color(0xFFDBEAFE))),
             ),
-            child: const Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
                     Icon(Icons.info_rounded,
-                        size: 17, color: Color(0xFF1D4ED8)),
-                    SizedBox(width: 6),
+                        size: 17, color: context.adaptiveColor(const Color(0xFF1D4ED8))),
+                    const SizedBox(width: 6),
                     Text(
                       'Info',
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF1D4ED8),
+                        color: context.adaptiveColor(const Color(0xFF1D4ED8)),
                       ),
                     ),
                   ],
                 ),
-                SizedBox(height: 8),
+                const SizedBox(height: 8),
                 Text(
                   'Setelah pengajuan disetujui oleh admin/owner, barang akan dikirim sesuai jadwal dan stok akan diperbarui pada sistem.',
                   style: TextStyle(
                     fontSize: 11.5,
-                    color: Color(0xFF1E3A8A),
+                    color: context.adaptiveColor(const Color(0xFF1E3A8A)),
                     height: 1.45,
                   ),
                 ),

@@ -82,3 +82,22 @@ final otpInputDecoration = InputDecoration(
   focusedBorder: outlineInputBorder(),
   enabledBorder: outlineInputBorder(),
 );
+
+
+extension AppColors on BuildContext {
+  bool get isDark => Theme.of(this).brightness == Brightness.dark;
+  Color get panelColor => isDark ? Theme.of(this).colorScheme.surface : Colors.white;
+  Color get pageColor => isDark ? Theme.of(this).scaffoldBackgroundColor : kBackgroundColor;
+  Color get inkColor => isDark ? const Color(0xFFE8EEF7) : kTextColor;
+  Color get mutedColor => isDark ? const Color(0xFFB7C6DB) : kSecondaryColor;
+  Color get actionColor => isDark ? const Color(0xFFA7C9FF) : kPrimaryColor;
+
+  Color adaptiveColor(Color light) {
+    if (!isDark) return light;
+    final hsl = HSLColor.fromColor(light);
+    final l = hsl.lightness;
+    if (l > .93) return hsl.withSaturation(hsl.saturation * .45).withLightness(.18).toColor();
+    if (l > .74) return hsl.withSaturation(hsl.saturation * .55).withLightness(.32).toColor();
+    return hsl.withLightness(l < .26 ? .90 : .76).toColor();
+  }
+}

@@ -106,7 +106,7 @@ class _FR01LoginScreenState extends State<FR01LoginScreen> {
     final isCompact = screenWidth < 360;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F9),
+      backgroundColor: context.pageColor,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -191,7 +191,7 @@ class _FR01LoginScreenState extends State<FR01LoginScreen> {
                   Container(
                     padding: EdgeInsets.all(isCompact ? 16 : 22),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: context.panelColor,
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: [
                         BoxShadow(
@@ -211,14 +211,14 @@ class _FR01LoginScreenState extends State<FR01LoginScreen> {
                             children: [
                               Container(
                                 padding: const EdgeInsets.all(10),
-                                decoration: const BoxDecoration(
-                                  color: kPrimaryLightColor,
+                                decoration: BoxDecoration(
+                                  color: context.adaptiveColor(kPrimaryLightColor),
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(Icons.login, color: kPrimaryColor, size: 22),
+                                child: Icon(Icons.login, color: context.actionColor, size: 22),
                               ),
                               const SizedBox(width: 12),
-                              const Expanded(
+                              Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -227,12 +227,12 @@ class _FR01LoginScreenState extends State<FR01LoginScreen> {
                                       style: TextStyle(
                                         fontSize: 18,
                                         fontWeight: FontWeight.bold,
-                                        color: kTextColor,
+                                        color: context.inkColor,
                                       ),
                                     ),
                                     Text(
                                       'Silakan masukkan kredensial akun Anda',
-                                      style: TextStyle(fontSize: 12, color: kSecondaryColor),
+                                      style: TextStyle(fontSize: 12, color: context.mutedColor),
                                     ),
                                   ],
                                 ),
@@ -256,7 +256,7 @@ class _FR01LoginScreenState extends State<FR01LoginScreen> {
                           decoration: InputDecoration(
                             labelText: 'Email',
                             hintText: 'nama@majubersama.com',
-                            prefixIcon: const Icon(Icons.email_outlined, color: kPrimaryColor),
+                            prefixIcon: Icon(Icons.email_outlined, color: context.actionColor),
                             floatingLabelBehavior: FloatingLabelBehavior.always,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(15),
@@ -299,11 +299,11 @@ class _FR01LoginScreenState extends State<FR01LoginScreen> {
                           decoration: InputDecoration(
                             labelText: 'Password',
                             hintText: 'Masukkan password Anda',
-                            prefixIcon: const Icon(Icons.lock_outline, color: kPrimaryColor),
+                            prefixIcon: Icon(Icons.lock_outline, color: context.actionColor),
                             suffixIcon: IconButton(
                               icon: Icon(
                                 _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                                color: kSecondaryColor,
+                                color: context.mutedColor,
                               ),
                               onPressed: () {
                                 setState(() {
@@ -374,14 +374,14 @@ class _FR01LoginScreenState extends State<FR01LoginScreen> {
                         Row(
                           children: [
                             Expanded(child: Divider(color: Colors.grey.shade300, thickness: 1)),
-                            const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 12),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
                               child: Text(
                                 'ATAU',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: kSecondaryColor,
+                                  color: context.mutedColor,
                                 ),
                               ),
                             ),
@@ -398,14 +398,14 @@ class _FR01LoginScreenState extends State<FR01LoginScreen> {
                             style: OutlinedButton.styleFrom(
                               side: BorderSide(color: Colors.grey.shade300, width: 1.5),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                              backgroundColor: Colors.white,
+                              backgroundColor: context.panelColor,
                             ),
                             onPressed: authProvider.isLoading ? null : _handleGoogleLogin,
                             child: authProvider.isLoading
-                                ? const SizedBox(
+                                ? SizedBox(
                                     height: 20,
                                     width: 20,
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: kPrimaryColor),
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: context.actionColor),
                                   )
                                 : Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
@@ -416,14 +416,14 @@ class _FR01LoginScreenState extends State<FR01LoginScreen> {
                                         height: 20,
                                       ),
                                       const SizedBox(width: 12),
-                                      const Flexible(
+                                      Flexible(
                                         child: Text(
                                           'Masuk dengan Google (Gmail)',
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
                                             fontSize: 15,
                                             fontWeight: FontWeight.w600,
-                                            color: kTextColor,
+                                            color: context.inkColor,
                                           ),
                                         ),
                                       ),
@@ -438,21 +438,21 @@ class _FR01LoginScreenState extends State<FR01LoginScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF0F4F8),
+                            color: context.adaptiveColor(const Color(0xFFF0F4F8)),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFD0D7DE)),
+                            border: Border.all(color: context.adaptiveColor(const Color(0xFFD0D7DE))),
                           ),
-                          child: const Row(
+                          child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(Icons.info_outline, size: 18, color: Color(0xFF0969DA)),
-                              SizedBox(width: 10),
+                              Icon(Icons.info_outline, size: 18, color: context.adaptiveColor(const Color(0xFF0969DA))),
+                              const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
                                   'Khusus akun Sales tidak dapat mendaftar mandiri. Akun Sales baru hanya dapat didaftarkan oleh Admin atau Owner perusahaan.',
                                   style: TextStyle(
                                     fontSize: 11.5,
-                                    color: Color(0xFF57606A),
+                                    color: context.adaptiveColor(const Color(0xFF57606A)),
                                     height: 1.4,
                                   ),
                                 ),

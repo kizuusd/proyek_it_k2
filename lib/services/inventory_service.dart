@@ -18,6 +18,7 @@ class ProductItem {
   int stokGudang;
   int stokSales;
   int harga;
+  int? hargaBeli;
   String? fotoUrl;
   bool isActive;
 
@@ -31,6 +32,7 @@ class ProductItem {
     this.stokGudang = 0,
     this.stokSales = 0,
     this.harga = 15000,
+    this.hargaBeli,
     this.fotoUrl,
     this.isActive = true,
   });
@@ -66,6 +68,7 @@ class ProductItem {
       satuan: json['satuan']?.toString().isNotEmpty == true ? json['satuan'].toString() : 'Pack',
       stokGudang: int.tryParse(json['stok_gudang']?.toString() ?? '0') ?? 0,
       stokSales: int.tryParse(json['stok_sales']?.toString() ?? '0') ?? 0,
+      hargaBeli: int.tryParse(json['harga_beli']?.toString() ?? ''),
       harga: int.tryParse(json['harga']?.toString() ?? '') ?? _inferDefaultPrice(parsedId),
       fotoUrl: json['foto_url']?.toString(),
       isActive: active,
@@ -107,6 +110,7 @@ class ProductItem {
       'stok_gudang': stokGudang,
       'stok_sales': stokSales,
       'harga': harga,
+      'harga_beli': hargaBeli,
       'foto_url': fotoUrl,
       'is_active': isActive ? 1 : 0,
     };
@@ -135,6 +139,7 @@ class ProductItem {
       stokGudang: stokGudang ?? this.stokGudang,
       stokSales: stokSales ?? this.stokSales,
       harga: harga ?? this.harga,
+      hargaBeli: hargaBeli,
       fotoUrl: fotoUrl ?? this.fotoUrl,
       isActive: isActive ?? this.isActive,
     );
@@ -472,6 +477,7 @@ class InventoryService {
   static Future<void> updateProductPrice(
     int productId,
     int newPrice, {
+    int? hargaBeli,
     int? updatedBy,
     String? updatedByName,
     String? keterangan,
@@ -481,14 +487,41 @@ class InventoryService {
     final prods = await loadCachedProducts();
     final idx = prods.indexWhere((p) => p.id == productId);
     final oldPrice = idx != -1 ? prods[idx].harga : newPrice;
+    final effectiveStart = startedAt ?? DateTime.now();
+    final note = (keterangan != null && keterangan.trim().isNotEmpty)
+        ? keterangan.trim()
+        : 'Perubahan harga dari Rp $oldPrice menjadi Rp $newPrice';
+    if (!isTestEnv) {
+        await AuthService.resolveBaseUrl();
+        final response = await http
+            .patch(
+              Uri.parse('${AuthService.activeBaseUrl}/products/$productId/price'),
+              headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+              },
+              body: jsonEncode({
+                'harga': newPrice,
+                'harga_beli': hargaBeli,
+                if (updatedBy != null) 'updated_by': updatedBy,
+                'keterangan': note,
+                'started_at': effectiveStart.toIso8601String(),
+                if (endedAt != null) 'ended_at': endedAt.toIso8601String(),
+              }),
+            )
+            .timeout(const Duration(seconds: 4));
+        if (response.statusCode != 200) {
+          throw StateError('Harga gagal disimpan.');
+        }
+    }
     if (idx != -1) {
       prods[idx].harga = newPrice;
+      if (hargaBeli != null) prods[idx].hargaBeli = hargaBeli;
       await saveCachedProducts(prods);
     }
 
     // Catat riwayat harga ke cache lokal
     final history = await _loadCachedPriceHistory();
-    final effectiveStart = startedAt ?? DateTime.now();
     for (var i = 0; i < history.length; i++) {
       if (history[i].productId == productId && history[i].endedAt == null) {
         history[i] = PriceHistoryItem(
@@ -506,9 +539,6 @@ class InventoryService {
     final nextId = history.isEmpty
         ? 1
         : (history.map((e) => e.id).reduce((a, b) => a > b ? a : b) + 1);
-    final note = (keterangan != null && keterangan.trim().isNotEmpty)
-        ? keterangan.trim()
-        : 'Perubahan harga dari Rp $oldPrice menjadi Rp $newPrice';
     history.insert(
       0,
       PriceHistoryItem(
@@ -523,28 +553,6 @@ class InventoryService {
       ),
     );
     await _saveCachedPriceHistory(history);
-
-    if (!isTestEnv) {
-      try {
-        await AuthService.resolveBaseUrl();
-        await http
-            .patch(
-              Uri.parse('${AuthService.activeBaseUrl}/products/$productId/price'),
-              headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-              },
-              body: jsonEncode({
-                'harga': newPrice,
-                if (updatedBy != null) 'updated_by': updatedBy,
-                'keterangan': note,
-                'started_at': effectiveStart.toIso8601String(),
-                if (endedAt != null) 'ended_at': endedAt.toIso8601String(),
-              }),
-            )
-            .timeout(const Duration(seconds: 4));
-      } catch (_) {}
-    }
   }
 
   static Future<List<PriceHistoryItem>> _loadCachedPriceHistory() async {

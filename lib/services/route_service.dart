@@ -18,6 +18,7 @@ class RouteScheduleItem {
   String waktuSelesai; // HH:mm
   String namaTujuan;
   String alamatTujuan;
+  String jalur;
   int urutan;
   String catatan;
   String catatanHasil;
@@ -35,6 +36,7 @@ class RouteScheduleItem {
     required this.waktuSelesai,
     required this.namaTujuan,
     required this.alamatTujuan,
+    this.jalur = '',
     this.urutan = 1,
     this.catatan = '',
     this.catatanHasil = '',
@@ -95,6 +97,7 @@ class RouteScheduleItem {
       waktuMulai: json['waktu_mulai']?.toString() ?? '09:00',
       waktuSelesai: json['waktu_selesai']?.toString() ?? '10:00',
       namaTujuan: json['nama_tujuan']?.toString() ?? '',
+      jalur: json['jalur']?.toString() ?? '',
       alamatTujuan: json['alamat_tujuan']?.toString() ?? '',
       urutan: int.tryParse(json['urutan']?.toString() ?? '1') ?? 1,
       catatan: json['catatan']?.toString() ?? '',
@@ -116,6 +119,7 @@ class RouteScheduleItem {
         'waktu_selesai': waktuSelesai,
         'nama_tujuan': namaTujuan,
         'alamat_tujuan': alamatTujuan,
+        'jalur': jalur,
         'urutan': urutan,
         'catatan': catatan,
         'catatan_hasil': catatanHasil,
@@ -287,6 +291,7 @@ class RouteService {
     required String waktuSelesai,
     required String namaTujuan,
     required String alamatTujuan,
+    String jalur = '',
     required int urutan,
     String catatan = '',
   }) async {
@@ -321,6 +326,7 @@ class RouteService {
                 'waktu_selesai': waktuSelesai,
                 'nama_tujuan': namaTujuan.trim(),
                 'alamat_tujuan': alamatTujuan.trim(),
+                'jalur': jalur,
                 'urutan': urutan,
                 'catatan': catatan.trim(),
               }),
@@ -371,6 +377,7 @@ class RouteService {
       waktuSelesai: waktuSelesai,
       namaTujuan: namaTujuan.trim(),
       alamatTujuan: alamatTujuan.trim(),
+      jalur: jalur,
       urutan: urutan < 1 ? 1 : urutan,
       catatan: catatan.trim(),
       status: StatusKunjungan.belumDikunjungi,
@@ -391,6 +398,7 @@ class RouteService {
     required String waktuSelesai,
     required String namaTujuan,
     required String alamatTujuan,
+    String jalur = '',
     required int urutan,
     required String catatan,
     required StatusKunjungan status,
@@ -423,6 +431,7 @@ class RouteService {
                 'waktu_selesai': waktuSelesai,
                 'nama_tujuan': namaTujuan.trim(),
                 'alamat_tujuan': alamatTujuan.trim(),
+                'jalur': jalur,
                 'urutan': urutan,
                 'catatan': catatan.trim(),
                 'status': RouteScheduleItem.statusToApi(status),
@@ -479,6 +488,7 @@ class RouteService {
       waktuSelesai: waktuSelesai,
       namaTujuan: namaTujuan.trim(),
       alamatTujuan: alamatTujuan.trim(),
+      jalur: jalur,
       urutan: urutan < 1 ? 1 : urutan,
       catatan: catatan.trim(),
       catatanHasil: all[idx].catatanHasil,

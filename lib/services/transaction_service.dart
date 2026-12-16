@@ -18,6 +18,7 @@ class TransactionItemDetail {
   final int qty;
   final int hargaSatuan; // Salinan harga saat transaksi
   final int subtotal;
+  final int? hargaBeli;
 
   TransactionItemDetail({
     required this.id,
@@ -28,6 +29,7 @@ class TransactionItemDetail {
     required this.qty,
     required this.hargaSatuan,
     required this.subtotal,
+    this.hargaBeli,
   });
 
   factory TransactionItemDetail.fromJson(Map<String, dynamic> json) {
@@ -43,6 +45,7 @@ class TransactionItemDetail {
       qty: qtyVal,
       hargaSatuan: priceVal,
       subtotal: subVal,
+      hargaBeli: double.tryParse(json['harga_beli_snapshot']?.toString() ?? '')?.round(),
     );
   }
 
@@ -55,7 +58,25 @@ class TransactionItemDetail {
         'qty': qty,
         'harga_satuan': hargaSatuan,
         'subtotal': subtotal,
+        'harga_beli_snapshot': hargaBeli,
       };
+}
+
+int? approvedProfit(Iterable<SalesTransaction> transactions, {int? productId}) {
+  var profit = 0;
+  for (final tx in transactions) {
+    if (tx.statusVerifikasi != StatusVerifikasiTransaksi.disetujui) continue;
+    if (tx.items.isEmpty) return null;
+    if (productId == null) profit += tx.total;
+    for (final item in tx.items) {
+      if (productId != null && item.productId != productId) continue;
+      final cost = item.hargaBeli;
+      if (cost == null || cost <= 0) return null;
+      if (productId != null) profit += item.subtotal;
+      profit -= cost * item.qty;
+    }
+  }
+  return profit;
 }
 
 class SalesTransaction {
@@ -460,6 +481,7 @@ class TransactionService {
           namaBarang: prod.namaBarang,
           satuan: prod.satuan,
           qty: qty,
+          hargaBeli: prod.hargaBeli,
           hargaSatuan: prod.harga, // Salinan harga saat transaksi
           subtotal: sub,
         ),

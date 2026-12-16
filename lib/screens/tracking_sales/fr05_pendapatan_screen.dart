@@ -120,16 +120,16 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (dialogCtx, setDialogState) => AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: context.panelColor,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.point_of_sale_rounded, color: kPrimaryColor),
-              SizedBox(width: 8),
+              Icon(Icons.point_of_sale_rounded, color: context.actionColor),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Catat Penjualan / Pendapatan',
-                  style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold, color: kTextColor),
+                  style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold, color: context.inkColor),
                 ),
               ),
             ],
@@ -174,9 +174,9 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
+                  Text(
                     'Tambah Item Produk (Harga Mengikuti Master Harga Berlaku):',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: kTextColor),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: context.inkColor),
                   ),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<int>(
@@ -267,9 +267,9 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
+                        color: context.adaptiveColor(const Color(0xFFF8FAFC)),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
                       ),
                       child: Column(
                         children: [
@@ -307,10 +307,10 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                               const Text('Estimasi Total:', style: TextStyle(fontWeight: FontWeight.bold)),
                               Text(
                                 TransactionService.formatRp(calcTotal()),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   fontSize: 15,
-                                  color: Color(0xFF047857),
+                                  color: context.adaptiveColor(const Color(0xFF047857)),
                                 ),
                               ),
                             ],
@@ -442,7 +442,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (dialogCtx, setDialogState) => AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: context.panelColor,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           title: Text(
             isCancelApproved ? 'Koreksi / Batalkan Transaksi' : 'Tolak Catatan Penjualan',
@@ -456,7 +456,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
               children: [
                 Text(
                   '${tx.kodeTransaksi} • ${TransactionService.formatRp(tx.total)}',
-                  style: const TextStyle(fontSize: 12.5, color: kSecondaryColor),
+                  style: TextStyle(fontSize: 12.5, color: context.mutedColor),
                 ),
                 const SizedBox(height: 10),
                 TextFormField(
@@ -529,11 +529,11 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: context.panelColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text(
           tx.kodeTransaksi,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kTextColor),
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.inkColor),
         ),
         content: SizedBox(
           width: 420,
@@ -548,7 +548,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                 Text('Status Verifikasi: ${tx.statusLabel}',
                     style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
                 if (tx.verifiedByName != null)
-                  Text('Pemeriksa: ${tx.verifiedByName}', style: const TextStyle(fontSize: 12, color: kSecondaryColor)),
+                  Text('Pemeriksa: ${tx.verifiedByName}', style: TextStyle(fontSize: 12, color: context.mutedColor)),
                 if (tx.alasanPenolakan != null && tx.alasanPenolakan!.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
@@ -589,10 +589,10 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                     const Text('Total Omzet Penjualan', style: TextStyle(fontWeight: FontWeight.bold)),
                     Text(
                       TransactionService.formatRp(tx.total),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF047857),
+                        color: context.adaptiveColor(const Color(0xFF047857)),
                       ),
                     ),
                   ],
@@ -643,6 +643,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
         : {for (final product in _products) product.id: product.namaBarang};
     final productForOmzet = isOwner ? _productFilterId : null;
 
+    final profit = approvedProfit(periodTransactions, productId: productForOmzet);
     final approvedOmzet = periodTransactions
         .where((t) => t.statusVerifikasi == StatusVerifikasiTransaksi.disetujui)
         .fold<int>(0, (sum, transaction) {
@@ -655,22 +656,22 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
         periodTransactions.where((t) => t.statusVerifikasi == StatusVerifikasiTransaksi.menunggu).length;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F9),
+      backgroundColor: context.pageColor,
       appBar: AppBar(
-        title: const Text('Pendapatan Sales', style: TextStyle(color: kTextColor, fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.white,
+        title: Text('Pendapatan Sales', style: TextStyle(color: context.inkColor, fontWeight: FontWeight.bold)),
+        backgroundColor: context.panelColor,
         elevation: 0,
-        iconTheme: const IconThemeData(color: kTextColor),
+        iconTheme: IconThemeData(color: context.inkColor),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: kPrimaryColor),
+            icon: Icon(Icons.refresh_rounded, color: context.actionColor),
             tooltip: 'Muat Ulang',
             onPressed: _isLoading ? null : _loadData,
           ),
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: kPrimaryColor))
+          ? Center(child: CircularProgressIndicator(color: context.actionColor))
           : RefreshIndicator(
               onRefresh: _loadData,
               child: ListView(
@@ -698,7 +699,13 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Hanya menghitung omzet penjualan yang sudah Disetujui (bukan komisi/laba). Menunggu verifikasi: $pendingCount catatan.',
+                          profit == null ? 'Profit belum tersedia (harga beli belum lengkap)'
+                              : 'Profit kotor: ${TransactionService.formatRp(profit)}',
+                          style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Omzet disetujui dikurangi modal barang. Menunggu verifikasi: $pendingCount catatan.',
                           style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 11.5),
                         ),
                       ],
@@ -744,7 +751,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                             decoration: InputDecoration(
                               labelText: 'Sales',
                               filled: true,
-                              fillColor: Colors.white,
+                              fillColor: context.panelColor,
                               contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                             ),
@@ -769,7 +776,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                             decoration: InputDecoration(
                               labelText: 'Produk',
                               filled: true,
-                              fillColor: Colors.white,
+                              fillColor: context.panelColor,
                               contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                             ),
@@ -811,7 +818,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                       ),
                       if (!isManager) OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.white,
+                          backgroundColor: context.panelColor,
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
@@ -842,7 +849,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
 
                   Text(
                     'Daftar Catatan Penjualan (${filtered.length})',
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: kTextColor),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: context.inkColor),
                   ),
                   const SizedBox(height: 10),
 
@@ -850,16 +857,16 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(vertical: 40),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: context.panelColor,
                         borderRadius: BorderRadius.circular(16),
                       ),
-                      child: const Column(
+                      child: Column(
                         children: [
-                          Icon(Icons.receipt_long_outlined, size: 42, color: kSecondaryColor),
-                          SizedBox(height: 8),
+                          Icon(Icons.receipt_long_outlined, size: 42, color: context.mutedColor),
+                          const SizedBox(height: 8),
                           Text(
                             'Belum ada transaksi pada filter ini.',
-                            style: TextStyle(fontSize: 13, color: kSecondaryColor),
+                            style: TextStyle(fontSize: 13, color: context.mutedColor),
                           ),
                         ],
                       ),
@@ -896,9 +903,9 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
             children: [
               Row(
                 children: [
-                  const CircleAvatar(
-                    backgroundColor: kPrimaryLightColor,
-                    child: Icon(Icons.receipt_long, color: kPrimaryColor, size: 20),
+                  CircleAvatar(
+                    backgroundColor: context.adaptiveColor(kPrimaryLightColor),
+                    child: Icon(Icons.receipt_long, color: context.actionColor, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -907,11 +914,11 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                       children: [
                         Text(
                           tx.kodeTransaksi,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: kTextColor),
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: context.inkColor),
                         ),
                         Text(
                           '${tx.tanggal} • ${tx.namaPelanggan}${isManager ? ' • ${tx.salesName}' : ''}',
-                          style: const TextStyle(fontSize: 11.5, color: kSecondaryColor),
+                          style: TextStyle(fontSize: 11.5, color: context.mutedColor),
                         ),
                       ],
                     ),
@@ -934,7 +941,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                 tx.items.map((i) => '${i.namaBarang} (${i.qty} ${i.satuan})').join(', '),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: kTextColor),
+                style: TextStyle(fontSize: 12, color: context.inkColor),
               ),
               if (tx.alasanPenolakan != null && tx.alasanPenolakan!.isNotEmpty) ...[
                 const SizedBox(height: 6),
