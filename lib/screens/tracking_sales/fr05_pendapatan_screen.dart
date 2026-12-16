@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../constants.dart';
 import '../../models/user_model.dart';
@@ -45,7 +46,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
     );
     final prods = isOwner
         ? <ProductItem>[]
-        : await InventoryService.fetchProducts(salesId: user?.id);
+        : await InventoryService.fetchProducts(salesId: user?.id, forSale: user?.isSales == true);
 
     List<UserModel> salesUsers = [];
     if (isManager && !isOwner) {
@@ -90,6 +91,14 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
     });
   }
 
+  String _money(int? amount) => amount == null
+      ? 'Belum tersedia'
+      : '${amount < 0 ? "-" : ""}${TransactionService.formatRp(amount.abs())}';
+
+  String _prices(int? cost, int price, String unit) =>
+      'Harga pokok per $unit  ${_money((cost ?? 0) > 0 ? cost : null)}\n'
+      'Harga jual per $unit  ${_money(price)}';
+
   void _showCreateTransactionDialog() {
     final user = context.read<AuthProvider>().currentUser;
     if (user == null) return;
@@ -109,6 +118,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
     final catatanCtrl = TextEditingController();
     final tanggalCtrl = TextEditingController(text: TransactionService.todayYmd());
     final qtyCtrl = TextEditingController(text: '1');
+    final discountCtrl = TextEditingController();
 
     ProductItem selectedProd = activeProducts.first;
     final List<Map<String, dynamic>> cart = [];
@@ -116,10 +126,26 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
 
     int calcTotal() => cart.fold<int>(0, (s, e) => s + (e['subtotal'] as int));
 
+    int? cartIncome() {
+      var total = 0;
+      for (final line in cart) {
+        final cost = line['cost'] as int?;
+        if (cost == null || cost <= 0) return null;
+        total += (line['subtotal'] as int) - cost * (line['qty'] as int);
+      }
+      return total;
+    }
+
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (dialogCtx, setDialogState) => AlertDialog(
+        builder: (dialogCtx, setDialogState) {
+          final qty = int.tryParse(qtyCtrl.text) ?? 0;
+          final discount = discountCtrl.text.isEmpty ? 0 : int.tryParse(discountCtrl.text);
+          final validDiscount = discount != null && discount >= 0 && discount <= qty * selectedProd.harga;
+          final margin = ProductItem.profitPerUnit(selectedProd.harga, selectedProd.hargaBeli);
+          final income = margin == null || qty <= 0 || !validDiscount ? null : margin * qty - discount;
+          return AlertDialog(
           backgroundColor: context.panelColor,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           title: Row(
@@ -202,16 +228,37 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                       if (val != null) {
                         setDialogState(() {
                           selectedProd = activeProducts.firstWhere((p) => p.id == val);
+                          discountCtrl.clear();
                         });
                       }
                     },
                   ),
+                  const SizedBox(height: 10),
+                  Text(_prices(selectedProd.hargaBeli, selectedProd.harga, selectedProd.satuan)),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: discountCtrl,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    onChanged: (_) => setDialogState(() {}),
+                    decoration: InputDecoration(
+                      labelText: 'Diskon total produk (Rp)',
+                      hintText: '0',
+                      errorText: validDiscount ? null : 'Diskon melebihi harga jual total',
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
                   const SizedBox(height: 8),
+                  Text('Estimasi pendapatan  ${_money(income)}',
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
                         child: TextField(
                           controller: qtyCtrl,
+                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                          onChanged: (_) => setDialogState(() {}),
                           keyboardType: TextInputType.number,
                           decoration: InputDecoration(
                             labelText: 'Jumlah (${selectedProd.satuan})',
@@ -226,8 +273,8 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
-                        onPressed: () {
-                          final q = int.tryParse(qtyCtrl.text.trim()) ?? 0;
+                        onPressed: !validDiscount || saving ? null : () {
+                          final q = qty;
                           if (q <= 0) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
@@ -243,18 +290,23 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                             if (existingIdx != -1) {
                               final newQty = (cart[existingIdx]['qty'] as int) + q;
                               cart[existingIdx]['qty'] = newQty;
-                              cart[existingIdx]['subtotal'] = newQty * selectedProd.harga;
+                              final totalDiscount = (cart[existingIdx]['diskon_item'] as int) + discount;
+                              cart[existingIdx]['diskon_item'] = totalDiscount;
+                              cart[existingIdx]['subtotal'] = newQty * selectedProd.harga - totalDiscount;
                             } else {
                               cart.add({
                                 'product_id': selectedProd.id,
                                 'nama': selectedProd.namaBarang,
                                 'satuan': selectedProd.satuan,
                                 'harga': selectedProd.harga,
+                                'cost': selectedProd.hargaBeli,
                                 'qty': q,
-                                'subtotal': q * selectedProd.harga,
+                                'diskon_item': discount,
+                                'subtotal': q * selectedProd.harga - discount,
                               });
                             }
                             qtyCtrl.text = '1';
+                            discountCtrl.clear();
                           });
                         },
                         icon: const Icon(Icons.add, size: 17, color: Colors.white),
@@ -282,7 +334,8 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      '${it['nama']} (${it['qty']} ${it['satuan']} × ${TransactionService.formatRp(it['harga'] as int)})',
+                                      '${it['nama']} (${it['qty']} ${it['satuan']} × ${_money(it['harga'])})\n'
+                                      'Diskon ${_money(it['diskon_item'])}',
                                       style: const TextStyle(fontSize: 12),
                                     ),
                                   ),
@@ -304,7 +357,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text('Estimasi Total:', style: TextStyle(fontWeight: FontWeight.bold)),
+                              const Flexible(child: Text('Total jual', style: TextStyle(fontWeight: FontWeight.bold))),
                               Text(
                                 TransactionService.formatRp(calcTotal()),
                                 style: TextStyle(
@@ -315,6 +368,9 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                               ),
                             ],
                           ),
+                          const SizedBox(height: 6),
+                          Text('Pendapatan keranjang  ${_money(cartIncome())}',
+                              style: const TextStyle(fontWeight: FontWeight.bold)),
                         ],
                       ),
                     ),
@@ -359,6 +415,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                               .map((c) => {
                                     'product_id': c['product_id'] as int,
                                     'qty': c['qty'] as int,
+                                    'diskon_item': c['diskon_item'] as int,
                                   })
                               .toList(),
                         );
@@ -394,7 +451,8 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                   : const Text('Simpan Penjualan', style: TextStyle(color: Colors.white)),
             ),
           ],
-        ),
+        );
+        },
       ),
     );
   }
@@ -570,7 +628,10 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            '${it.namaBarang}\n${it.qty} ${it.satuan} × ${TransactionService.formatRp(it.hargaSatuan)}',
+                            '${it.namaBarang} (${it.qty} ${it.satuan})\n'
+                            '${_prices(it.hargaBeli, it.hargaSatuan, it.satuan)}\n'
+                            'Diskon  ${_money(it.diskon)}\n'
+                            'Pendapatan  ${_money(it.pendapatan)}',
                             style: const TextStyle(fontSize: 12),
                           ),
                         ),
@@ -641,9 +702,14 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
               for (final item in tx.items) item.productId: item.namaBarang,
           }
         : {for (final product in _products) product.id: product.namaBarang};
-    final productForOmzet = isOwner ? _productFilterId : null;
+    final productForOmzet = _productFilterId;
 
     final profit = approvedProfit(periodTransactions, productId: productForOmzet);
+    final grossSales = periodTransactions
+        .where((tx) => tx.statusVerifikasi == StatusVerifikasiTransaksi.disetujui)
+        .expand((tx) => tx.items)
+        .where((item) => productForOmzet == null || item.productId == productForOmzet)
+        .fold<int>(0, (sum, item) => sum + item.hargaSatuan * item.qty);
     final approvedOmzet = periodTransactions
         .where((t) => t.statusVerifikasi == StatusVerifikasiTransaksi.disetujui)
         .fold<int>(0, (sum, transaction) {
@@ -677,9 +743,9 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  // Banner Omzet Penjualan Disetujui
+                  // Ringkasan transaksi yang disetujui
                   Container(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(
                       gradient: kPrimaryGradientColor,
                       borderRadius: BorderRadius.circular(20),
@@ -688,24 +754,48 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Total Omzet Penjualan (Disetujui)',
-                          style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+                        Wrap(
+                          spacing: 16,
+                          runSpacing: 8,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Pendapatan Sales', style: TextStyle(color: Colors.white, fontSize: 13)),
+                                Text(
+                                  profit == null ? 'HPP belum lengkap' : _money(profit),
+                                  style: TextStyle(color: Colors.white, fontSize: profit == null ? 16 : 24, fontWeight: FontWeight.bold),
+                                ),
+                              ],
+                            ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Total Omzet Penjualan (Disetujui)', style: TextStyle(color: Colors.white, fontSize: 13)),
+                                Text(
+                                  approvedOmzet == 0 ? 'Rp0' : TransactionService.formatRp(approvedOmzet),
+                                  style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          approvedOmzet == 0 ? 'Rp0' : TransactionService.formatRp(approvedOmzet),
-                          style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 18,
+                          runSpacing: 4,
+                          children: [
+                            for (final label in [
+                              'Harga jual  ${_money(grossSales)}',
+                              'Diskon  ${_money(grossSales - approvedOmzet)}',
+                              'Harga pokok  ${_money(profit == null ? null : approvedOmzet - profit)}',
+                            ])
+                              Text(label, style: const TextStyle(color: Colors.white, fontSize: 12)),
+                          ],
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          profit == null ? 'Profit belum tersedia (harga beli belum lengkap)'
-                              : 'Profit kotor: ${TransactionService.formatRp(profit)}',
-                          style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Omzet disetujui dikurangi modal barang. Menunggu verifikasi: $pendingCount catatan.',
+                          'Pendapatan = omzet setelah diskon − harga pokok. Menunggu verifikasi: $pendingCount catatan.',
                           style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 11.5),
                         ),
                       ],

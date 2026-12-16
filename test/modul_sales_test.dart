@@ -1042,18 +1042,20 @@ void main() {
         namaPelanggan: 'Toko Maju',
         catatan: 'Order perdana',
         items: [
-          {'product_id': 1, 'qty': 4},
+          {'product_id': 1, 'qty': 4, 'diskon_item': 3000},
         ],
       );
-      expect(tx.total, 60000);
+      expect(tx.total, 57000);
+      expect(tx.items.single.diskon, 3000);
+      expect(tx.items.single.pendapatan, 21000);
       expect(tx.items.first.hargaSatuan, 15000);
 
-      // Update master price to 20000 -> old tx snapshot must stay 15000 / total 60000
+      // Harga dan diskon transaksi tetap mengikuti nilai saat dicatat.
       expect(approvedProfit([tx]), 0);
       await InventoryService.updateProductPrice(1, 20000, hargaBeli: 12000);
       final allTxs = await TransactionService.loadCached();
       final savedTx = allTxs.firstWhere((t) => t.id == tx.id);
-      expect(savedTx.total, 60000);
+      expect(savedTx.total, 57000);
       expect(savedTx.items.first.hargaSatuan, 15000);
 
       // Approve and verify direct re-verification is blocked
@@ -1065,9 +1067,10 @@ void main() {
         status: StatusVerifikasiTransaksi.disetujui,
       );
       expect(approved.statusVerifikasi, StatusVerifikasiTransaksi.disetujui);
-      expect(approvedProfit([approved]), 24000);
+      expect(approvedProfit([approved]), 21000);
+      expect(approvedProfit([approved], productId: 1), 21000);
       expect(approvedProfit([approved], productId: 2), 0);
-      expect(approvedProfit([SalesTransaction.fromJson(approved.toJson())]), 24000);
+      expect(approvedProfit([SalesTransaction.fromJson(approved.toJson())]), 21000);
 
       expect(
         () => TransactionService.verifyTransaction(
@@ -1080,6 +1083,27 @@ void main() {
         ),
         throwsA(predicate((e) => e.toString().contains('tidak dapat diedit langsung'))),
       );
+    });
+
+    testWidgets('FR05 menghitung diskon per produk dan menolak diskon berlebih', (tester) async {
+      final provider = AuthProvider();
+      await tester.runAsync(() => provider.login('sales@majubersama.com', 'password123'));
+      await InventoryService.updateProductPrice(1, 15000, hargaBeli: 9000);
+      await tester.pumpWidget(ChangeNotifierProvider.value(
+        value: provider,
+        child: const MaterialApp(home: FR05PendapatanScreen()),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Catat Penjualan'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Harga pokok per Pack'), findsOneWidget);
+      final discount = find.widgetWithText(TextField, 'Diskon total produk (Rp)');
+      await tester.enterText(discount, '16000');
+      await tester.pumpAndSettle();
+      expect(find.text('Diskon melebihi harga jual total'), findsOneWidget);
+      await tester.enterText(discount, '1000');
+      await tester.pumpAndSettle();
+      expect(find.text('Estimasi pendapatan  Rp 5.000'), findsOneWidget);
     });
 
     testWidgets('FR05 renders Sales income screen with Catat Penjualan button',

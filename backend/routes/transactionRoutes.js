@@ -168,6 +168,7 @@ async function listTransactions(req, res) {
           satuan: it.satuan_snapshot || it.satuan || 'Pack',
           qty: Number(it.qty || 0),
           harga_beli_snapshot: it.harga_beli_snapshot,
+          diskon_item: Number(it.diskon_item || 0),
           harga_satuan: Number(it.harga_satuan || 0),
           subtotal: Number(it.subtotal || 0),
         });
@@ -259,6 +260,7 @@ router.post('/', async (req, res) => {
     await conn.beginTransaction();
 
     let serverTotal = 0;
+    let totalDiscount = 0;
     const preparedItems = [];
 
     for (const rawItem of items) {
@@ -309,7 +311,13 @@ router.post('/', async (req, res) => {
         });
       }
 
-      const lineSubtotal = Number((unitPrice * qty).toFixed(2));
+      const discount = rawItem.diskon_item ?? 0;
+      if (!Number.isSafeInteger(discount) || discount < 0 || discount > unitPrice * qty) {
+        await conn.rollback();
+        return res.status(400).json({ message: 'Diskon harus antara nol dan total harga jual produk.' });
+      }
+      totalDiscount += discount;
+      const lineSubtotal = Number((unitPrice * qty - discount).toFixed(2));
       serverTotal = Number((serverTotal + lineSubtotal).toFixed(2));
 
       preparedItems.push({
@@ -318,6 +326,7 @@ router.post('/', async (req, res) => {
         satuan_snapshot: prod.satuan || 'Pack',
         harga_satuan: unitPrice,
         cost: Number(priceRows[0]?.harga_beli) || null,
+        discount,
         qty,
         subtotal: lineSubtotal,
       });
@@ -329,13 +338,14 @@ router.post('/', async (req, res) => {
     const [txRes] = await conn.query(
       `INSERT INTO transactions
         (kode_transaksi, sales_id, customer_id, nama_pelanggan, tanggal, subtotal, diskon, total, metode_bayar, status_bayar, status_verifikasi, catatan, created_at)
-       VALUES (?, ?, NULL, ?, ?, ?, 0, ?, 'tunai', 'lunas', 'menunggu', ?, NOW())`,
+       VALUES (?, ?, NULL, ?, ?, ?, ?, ?, 'tunai', 'lunas', 'menunggu', ?, NOW())`,
       [
         kodeTransaksi,
         targetSalesId,
         nama_pelanggan ? String(nama_pelanggan).trim() : 'Pelanggan Umum',
         txDate,
-        serverTotal,
+        serverTotal + totalDiscount,
+        totalDiscount,
         serverTotal,
         catatan ? String(catatan).trim() : null,
       ]
@@ -346,7 +356,7 @@ router.post('/', async (req, res) => {
       await conn.query(
         `INSERT INTO transaction_items
           (transaction_id, product_id, nama_barang_snapshot, satuan_snapshot, harga_satuan, harga_beli_snapshot, qty, diskon_item, subtotal)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           newTxId,
           item.product_id,
@@ -355,6 +365,7 @@ router.post('/', async (req, res) => {
           item.harga_satuan,
           item.cost,
           item.qty,
+          item.discount,
           item.subtotal,
         ]
       );
@@ -399,6 +410,7 @@ router.post('/', async (req, res) => {
           satuan: it.satuan_snapshot || it.satuan || 'Pack',
           qty: Number(it.qty),
           harga_beli_snapshot: it.harga_beli_snapshot,
+          diskon_item: Number(it.diskon_item || 0),
           harga_satuan: Number(it.harga_satuan),
           subtotal: Number(it.subtotal),
         }))
@@ -516,6 +528,7 @@ router.put('/:id/verify', async (req, res) => {
           satuan: it.satuan_snapshot || it.satuan || 'Pack',
           qty: Number(it.qty),
           harga_beli_snapshot: it.harga_beli_snapshot,
+          diskon_item: Number(it.diskon_item || 0),
           harga_satuan: Number(it.harga_satuan),
           subtotal: Number(it.subtotal),
         }))
@@ -607,6 +620,7 @@ router.post('/:id/cancel', async (req, res) => {
           satuan: it.satuan_snapshot || it.satuan || 'Pack',
           qty: Number(it.qty),
           harga_beli_snapshot: it.harga_beli_snapshot,
+          diskon_item: Number(it.diskon_item || 0),
           harga_satuan: Number(it.harga_satuan),
           subtotal: Number(it.subtotal),
         }))

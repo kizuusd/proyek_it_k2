@@ -112,7 +112,9 @@ router.get('/', async (req, res) => {
     const activeOnly = req.query.active_only === '1' || req.query.active_only === 'true';
 
     const actor = await resolveAuthenticatedUser(req);
-    const includeCost = isManagerRole(actor) && actor.is_active;
+    const salesEntry = req.query.for_sale === '1' && actor?.role?.toLowerCase() === 'sales'
+      && Number(actor.id) === salesId && req.query.sales_id != null;
+    const includeCost = actor?.is_active && (isManagerRole(actor) || salesEntry);
     let query = `SELECT p.*, pp.harga_jual AS active_price,
               ${includeCost ? 'pp.harga_beli,' : ''}
               u.name AS creator_name,
@@ -133,7 +135,7 @@ router.get('/', async (req, res) => {
        )
        LEFT JOIN users u ON p.created_by = u.id
        WHERE p.deleted_at IS NULL`;
-    if (activeOnly) {
+    if (activeOnly || salesEntry) {
       query += ' AND p.is_active = 1';
     }
     query += ' ORDER BY p.id ASC';

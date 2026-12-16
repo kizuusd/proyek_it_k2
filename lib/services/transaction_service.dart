@@ -20,6 +20,9 @@ class TransactionItemDetail {
   final int subtotal;
   final int? hargaBeli;
 
+  int get diskon => hargaSatuan * qty - subtotal;
+  int? get pendapatan => (hargaBeli ?? 0) > 0 ? subtotal - hargaBeli! * qty : null;
+
   TransactionItemDetail({
     required this.id,
     required this.productId,
@@ -57,6 +60,7 @@ class TransactionItemDetail {
         'satuan': satuan,
         'qty': qty,
         'harga_satuan': hargaSatuan,
+        'diskon_item': diskon,
         'subtotal': subtotal,
         'harga_beli_snapshot': hargaBeli,
       };
@@ -403,7 +407,7 @@ class TransactionService {
     required String tanggal,
     required String namaPelanggan,
     required String catatan,
-    required List<Map<String, int>> items, // [{'product_id': 1, 'qty': 5}]
+    required List<Map<String, int>> items,
   }) async {
     if (!isSalesActive) {
       throw Exception('Akun Sales sedang nonaktif/ditangguhkan dan tidak dapat membuat catatan penjualan.');
@@ -446,10 +450,10 @@ class TransactionService {
           await saveCached(all);
           return created;
         } else {
-          throw Exception(body['message'] ?? 'Gagal mencatat penjualan.');
+          throw StateError(body['message'] ?? 'Gagal mencatat penjualan.');
         }
       } catch (e) {
-        if (e.toString().contains('nonaktif') ||
+        if (e is StateError || e.toString().contains('nonaktif') ||
             e.toString().contains('lebih besar') ||
             e.toString().contains('Minimal')) {
           rethrow;
@@ -471,7 +475,11 @@ class TransactionService {
       if (!prod.isActive) {
         throw Exception('Produk "${prod.namaBarang}" nonaktif dan tidak dapat dipilih untuk transaksi baru.');
       }
-      final sub = prod.harga * qty;
+      final discount = raw['diskon_item'] ?? 0;
+      if (discount < 0 || discount > prod.harga * qty) {
+        throw Exception('Diskon harus antara nol dan total harga jual produk.');
+      }
+      final sub = prod.harga * qty - discount;
       serverTotal += sub;
       prepared.add(
         TransactionItemDetail(

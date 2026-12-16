@@ -816,7 +816,7 @@ class InventoryService {
     return 'BRG-${(highest + BigInt.one).toString().padLeft(3, '0')}';
   }
 
-  static Future<List<ProductItem>> fetchProducts({int? salesId}) async {
+  static Future<List<ProductItem>> fetchProducts({int? salesId, bool forSale = false}) async {
     final cached = await loadCachedProducts();
     if (isTestEnv) return cached;
 
@@ -825,7 +825,10 @@ class InventoryService {
       final token = await SessionService().getToken();
       final response = await http
           .get(
-            Uri.parse('${AuthService.activeBaseUrl}/products${salesId != null ? '?sales_id=$salesId' : ''}'),
+            Uri.parse('${AuthService.activeBaseUrl}/products').replace(queryParameters: {
+              if (salesId != null) 'sales_id': '$salesId',
+              if (forSale) 'for_sale': '1',
+            }),
             headers: {
               'Accept': 'application/json',
               if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
@@ -838,7 +841,7 @@ class InventoryService {
         final fetched = (body['data'] as List)
             .map((row) => ProductItem.fromJson(row as Map<String, dynamic>))
             .toList();
-        await saveCachedProducts(fetched);
+        if (!forSale) await saveCachedProducts(fetched);
         return fetched;
       }
     } catch (_) {}
