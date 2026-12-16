@@ -60,7 +60,7 @@ async function requireLocationSession(req, res, next) {
     }
     req.locationActor = actor;
     return next();
-  } catch (error) {
+  } catch (error) {~
     console.error('[monitoring] Gagal memeriksa sesi:', error);
     return res.status(500).json({ message: 'Gagal memeriksa sesi monitoring posisi.' });
   }

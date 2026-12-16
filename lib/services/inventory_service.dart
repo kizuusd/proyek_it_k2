@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_service.dart';
+import 'session_service.dart';
 
 enum JenisPengajuanStok { tambah, kurang, retur }
 
@@ -45,6 +46,13 @@ class ProductItem {
 
   String get dropdownLabel => '$kategori - $namaBarang';
 
+  static int? profitPerUnit(int? hargaJual, int? hargaBeli) {
+    if (hargaJual == null || hargaJual <= 0 || hargaBeli == null || hargaBeli <= 0) {
+      return null;
+    }
+    return hargaJual - hargaBeli;
+  }
+
   String get formattedHarga {
     return 'Rp ${harga.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')}';
   }
@@ -68,7 +76,7 @@ class ProductItem {
       satuan: json['satuan']?.toString().isNotEmpty == true ? json['satuan'].toString() : 'Pack',
       stokGudang: int.tryParse(json['stok_gudang']?.toString() ?? '0') ?? 0,
       stokSales: int.tryParse(json['stok_sales']?.toString() ?? '0') ?? 0,
-      hargaBeli: int.tryParse(json['harga_beli']?.toString() ?? ''),
+      hargaBeli: double.tryParse(json['harga_beli']?.toString() ?? '')?.round(),
       harga: int.tryParse(json['harga']?.toString() ?? '') ?? _inferDefaultPrice(parsedId),
       fotoUrl: json['foto_url']?.toString(),
       isActive: active,
@@ -814,10 +822,14 @@ class InventoryService {
 
     try {
       await AuthService.resolveBaseUrl();
+      final token = await SessionService().getToken();
       final response = await http
           .get(
             Uri.parse('${AuthService.activeBaseUrl}/products${salesId != null ? '?sales_id=$salesId' : ''}'),
-            headers: {'Accept': 'application/json'},
+            headers: {
+              'Accept': 'application/json',
+              if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+            },
           )
           .timeout(const Duration(milliseconds: 2000));
       if (response.statusCode == 200) {

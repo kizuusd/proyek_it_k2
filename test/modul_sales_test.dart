@@ -123,6 +123,19 @@ class _TestRealtimeTrackSalesPositionService extends SalesPositionService {
 }
 
 void main() {
+  test('Profit per pak mencakup untung, impas, rugi dan modal kosong', () {
+    final item = ProductItem.fromJson({
+      'harga': 15000,
+      'harga_beli': '9000.00',
+      'satuan': 'Pack',
+    });
+    expect(ProductItem.profitPerUnit(item.harga, item.hargaBeli), 6000);
+    expect(ProductItem.profitPerUnit(9000, 9000), 0);
+    expect(ProductItem.profitPerUnit(8000, 9000), -1000);
+    expect(ProductItem.profitPerUnit(15000, null), isNull);
+    expect(ProductItem.profitPerUnit(15000, 0), isNull);
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {

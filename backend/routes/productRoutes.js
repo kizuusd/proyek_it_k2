@@ -111,7 +111,10 @@ router.get('/', async (req, res) => {
     const salesId = Number(req.query.sales_id) || 3;
     const activeOnly = req.query.active_only === '1' || req.query.active_only === 'true';
 
-    let query = `SELECT p.*,
+    const actor = await resolveAuthenticatedUser(req);
+    const includeCost = isManagerRole(actor) && actor.is_active;
+    let query = `SELECT p.*, pp.harga_jual AS active_price,
+              ${includeCost ? 'pp.harga_beli,' : ''}
               u.name AS creator_name,
               COALESCE(
                 (SELECT si.stok_sisa
@@ -122,6 +125,12 @@ router.get('/', async (req, res) => {
                 0
               ) AS stok_sales
        FROM products p
+       LEFT JOIN product_prices pp ON pp.id = (
+         SELECT price.id FROM product_prices price
+         WHERE price.product_id = p.id AND price.started_at <= NOW()
+           AND (price.ended_at IS NULL OR price.ended_at > NOW())
+         ORDER BY price.started_at DESC, price.id DESC LIMIT 1
+       )
        LEFT JOIN users u ON p.created_by = u.id
        WHERE p.deleted_at IS NULL`;
     if (activeOnly) {
@@ -134,7 +143,10 @@ router.get('/', async (req, res) => {
     return res.json({
       status: true,
       count: rows.length,
-      data: rows.map(formatProductRow),
+      data: rows.map(row => ({
+        ...formatProductRow({ ...row, harga: row.active_price ?? row.harga }),
+        ...(includeCost && Number(row.harga_beli) > 0 ? { harga_beli: Number(row.harga_beli) } : {}),
+      })),
     });
   } catch (error) {
     console.error('[GET /api/products] Error:', error);

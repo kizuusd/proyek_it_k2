@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../constants.dart';
 import '../../models/user_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/inventory_service.dart';
+import '../../services/transaction_service.dart';
 import '../../widgets/user_avatar.dart';
 import 'home_dashboard_screen.dart';
 
@@ -233,6 +235,32 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
     );
   }
 
+  String _unit(ProductItem item) =>
+      item.satuan.toLowerCase() == 'pack' ? 'pak' : item.satuan;
+
+  Widget _profit(ProductItem item, int? price, int? cost) {
+    final profit = ProductItem.profitPerUnit(price, cost);
+    final unit = _unit(item);
+    final label = profit == null
+        ? 'Profit per $unit belum tersedia'
+        : 'Beli ${TransactionService.formatRp(cost!)} · '
+            '${profit < 0 ? "Rugi" : "Profit"} per $unit '
+            '${TransactionService.formatRp(profit.abs())}';
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: profit != null && profit < 0
+              ? Theme.of(context).colorScheme.error
+              : context.inkColor,
+        ),
+      ),
+    );
+  }
+
   void _tampilkanDialogUbahHarga(ProductItem item, bool isManager) {
     if (!isManager) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -402,12 +430,14 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
 
                         // Input Harga Baru
                         Text(
-                          'Harga Jual Baru (Rp)*',
+                          'Harga Jual Baru per ${_unit(item)} (Rp)*',
                           style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: context.inkColor),
                         ),
                         const SizedBox(height: 6),
                         TextFormField(
                           controller: hargaController,
+                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                          onChanged: (_) => setDialogState(() {}),
                           keyboardType: TextInputType.number,
                           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                           decoration: InputDecoration(
@@ -471,14 +501,26 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
 
                         TextFormField(
                           controller: costController,
+                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                          onChanged: (_) => setDialogState(() {}),
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Harga beli per unit (Rp)',
-                            helperText: 'Kosongkan jika harga beli tetap',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: 'Harga beli per ${_unit(item)} (Rp)',
+                            hintText: item.hargaBeli?.toString(),
+                            helperText: item.hargaBeli == null
+                                ? 'Isi harga beli untuk menghitung profit'
+                                : 'Kosongkan jika harga beli tetap',
+                            border: const OutlineInputBorder(),
                           ),
                           validator: (v) => (v?.trim().isNotEmpty ?? false) && (int.tryParse(v!.trim()) ?? 0) <= 0
                               ? 'Masukkan harga beli lebih dari nol' : null,
+                        ),
+                        _profit(
+                          item,
+                          int.tryParse(hargaController.text),
+                          costController.text.isEmpty
+                              ? item.hargaBeli
+                              : int.tryParse(costController.text),
                         ),
                         const SizedBox(height: 12),
                         // Catatan Perubahan (Opsional)
@@ -598,6 +640,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                           if (!formKey.currentState!.validate()) return;
                           final cleanText = hargaController.text.replaceAll(RegExp(r'[^0-9]'), '');
                           final newPrice = int.tryParse(cleanText) ?? item.harga;
+                          final newCost = int.tryParse(costController.text);
 
                           setDialogState(() => _isSaving = true);
                           setState(() => _isSaving = true);
@@ -608,7 +651,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                             await InventoryService.updateProductPrice(
                               item.id,
                               newPrice,
-                              hargaBeli: int.tryParse(costController.text.trim()),
+                              hargaBeli: newCost,
                               updatedBy: currentUser?.id,
                               updatedByName: currentUser?.name ?? 'Admin',
                               keterangan: catatanController.text.trim(),
@@ -626,6 +669,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                           if (!mounted) return;
                           setState(() {
                             item.harga = newPrice;
+                            item.hargaBeli = newCost ?? item.hargaBeli;
                             _isSaving = false;
                           });
 
@@ -1514,43 +1558,49 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                   ),
                   Expanded(
                     flex: 3,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: context.adaptiveColor(const Color(0xFFF0FDF4)),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: context.adaptiveColor(const Color(0xFFBBF7D0))),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.sell_outlined, size: 13, color: context.adaptiveColor(const Color(0xFF15803D))),
-                          const SizedBox(width: 5),
-                          Flexible(
-                            child: Text.rich(
-                              TextSpan(
-                                text: item.formattedHarga,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  color: context.adaptiveColor(const Color(0xFF15803D)),
-                                ),
-                                children: [
-                                  TextSpan(
-                                    text: ' / ${item.satuan}',
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.normal,
-                                      color: context.adaptiveColor(const Color(0xFF166534)),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: context.adaptiveColor(const Color(0xFFF0FDF4)),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: context.adaptiveColor(const Color(0xFFBBF7D0))),
                           ),
-                        ],
-                      ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.sell_outlined, size: 13, color: context.adaptiveColor(const Color(0xFF15803D))),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text.rich(
+                                  TextSpan(
+                                    text: item.formattedHarga,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: context.adaptiveColor(const Color(0xFF15803D)),
+                                    ),
+                                    children: [
+                                      TextSpan(
+                                        text: ' / ${item.satuan}',
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.normal,
+                                          color: context.adaptiveColor(const Color(0xFF166534)),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (isManager) _profit(item, item.harga, item.hargaBeli),
+                      ],
                     ),
                   ),
                   SizedBox(
@@ -1755,6 +1805,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                   ),
                 ],
               ),
+              if (isManager) _profit(item, item.harga, item.hargaBeli),
             ],
           ),
         );
