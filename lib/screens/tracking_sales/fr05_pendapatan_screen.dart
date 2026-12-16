@@ -8,6 +8,7 @@ import '../../services/inventory_service.dart';
 import '../../services/transaction_service.dart';
 import '../../services/wib_date.dart';
 import '../../widgets/report_date_filter.dart';
+import '../../widgets/sales_income_summary.dart';
 
 class FR05PendapatanScreen extends StatefulWidget {
   const FR05PendapatanScreen({Key? key}) : super(key: key);
@@ -19,6 +20,7 @@ class FR05PendapatanScreen extends StatefulWidget {
 class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
   List<SalesTransaction> _transactions = [];
   List<ProductItem> _products = [];
+  Map<int, ProductItem> _productsById = {};
   List<UserModel> _salesList = [];
   bool _isLoading = true;
 
@@ -44,7 +46,8 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
     final txs = await TransactionService.fetchTransactions(
       salesId: isManager ? null : user?.id,
     );
-    final prods = isOwner
+    final needsCost = txs.any((tx) => tx.items.any((item) => item.hargaPokok == null));
+    final prods = isOwner && !needsCost
         ? <ProductItem>[]
         : await InventoryService.fetchProducts(salesId: user?.id, forSale: user?.isSales == true);
 
@@ -58,6 +61,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
       setState(() {
         _transactions = txs;
         _products = prods;
+        _productsById = {for (final product in prods) product.id: product};
         _salesList = salesUsers;
         final selectedSales = _salesFilterId;
         if (selectedSales != null &&
@@ -583,6 +587,17 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
     );
   }
 
+  String _itemBreakdown(TransactionItemDetail item) {
+    final cost = item.unitCost(_productsById);
+    final income = cost == null ? null : item.subtotal - cost * item.qty;
+    final estimated = item.hargaPokok == null && cost != null;
+    return '${item.namaBarang} (${item.qty} ${item.satuan})\n'
+        '${_prices(cost, item.hargaSatuan, item.satuan)}\n'
+        'Diskon  ${_money(item.diskon)}\n'
+        'Pendapatan  ${_money(income)}'
+        '${estimated ? "\nEstimasi berdasarkan HPP saat ini" : ""}';
+  }
+
   void _showDetailDialog(SalesTransaction tx) {
     showDialog(
       context: context,
@@ -617,7 +632,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                   ),
                 const Divider(height: 18),
                 const Text(
-                  'Detail Item (Harga Tersimpan Saat Transaksi):',
+                  'Rincian harga per barang',
                   style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 6),
@@ -628,10 +643,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            '${it.namaBarang} (${it.qty} ${it.satuan})\n'
-                            '${_prices(it.hargaBeli, it.hargaSatuan, it.satuan)}\n'
-                            'Diskon  ${_money(it.diskon)}\n'
-                            'Pendapatan  ${_money(it.pendapatan)}',
+                            _itemBreakdown(it),
                             style: const TextStyle(fontSize: 12),
                           ),
                         ),
@@ -702,22 +714,8 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
               for (final item in tx.items) item.productId: item.namaBarang,
           }
         : {for (final product in _products) product.id: product.namaBarang};
-    final productForOmzet = _productFilterId;
-
-    final profit = approvedProfit(periodTransactions, productId: productForOmzet);
-    final grossSales = periodTransactions
-        .where((tx) => tx.statusVerifikasi == StatusVerifikasiTransaksi.disetujui)
-        .expand((tx) => tx.items)
-        .where((item) => productForOmzet == null || item.productId == productForOmzet)
-        .fold<int>(0, (sum, item) => sum + item.hargaSatuan * item.qty);
-    final approvedOmzet = periodTransactions
-        .where((t) => t.statusVerifikasi == StatusVerifikasiTransaksi.disetujui)
-        .fold<int>(0, (sum, transaction) {
-          if (productForOmzet == null) return sum + transaction.total;
-          return sum + transaction.items
-              .where((item) => item.productId == productForOmzet)
-              .fold<int>(0, (subtotal, item) => subtotal + item.subtotal);
-        });
+    final income = approvedIncome(periodTransactions,
+        productId: _productFilterId, products: _productsById);
     final pendingCount =
         periodTransactions.where((t) => t.statusVerifikasi == StatusVerifikasiTransaksi.menunggu).length;
 
@@ -743,64 +741,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  // Ringkasan transaksi yang disetujui
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    decoration: BoxDecoration(
-                      gradient: kPrimaryGradientColor,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    width: double.infinity,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          spacing: 16,
-                          runSpacing: 8,
-                          children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text('Pendapatan Sales', style: TextStyle(color: Colors.white, fontSize: 13)),
-                                Text(
-                                  profit == null ? 'HPP belum lengkap' : _money(profit),
-                                  style: TextStyle(color: Colors.white, fontSize: profit == null ? 16 : 24, fontWeight: FontWeight.bold),
-                                ),
-                              ],
-                            ),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text('Total Omzet Penjualan (Disetujui)', style: TextStyle(color: Colors.white, fontSize: 13)),
-                                Text(
-                                  approvedOmzet == 0 ? 'Rp0' : TransactionService.formatRp(approvedOmzet),
-                                  style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 18,
-                          runSpacing: 4,
-                          children: [
-                            for (final label in [
-                              'Harga jual  ${_money(grossSales)}',
-                              'Diskon  ${_money(grossSales - approvedOmzet)}',
-                              'Harga pokok  ${_money(profit == null ? null : approvedOmzet - profit)}',
-                            ])
-                              Text(label, style: const TextStyle(color: Colors.white, fontSize: 12)),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Pendapatan = omzet setelah diskon − harga pokok. Menunggu verifikasi: $pendingCount catatan.',
-                          style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 11.5),
-                        ),
-                      ],
-                    ),
-                  ),
+                  SalesIncomeSummary(income: income, pendingCount: pendingCount, isManager: isManager),
                   const SizedBox(height: 14),
 
                   if (isManager) ...[

@@ -19,9 +19,22 @@ class TransactionItemDetail {
   final int hargaSatuan; // Salinan harga saat transaksi
   final int subtotal;
   final int? hargaBeli;
+  final int? hargaBeliRiwayat;
+
+  int? get hargaPokok {
+    if ((hargaBeli ?? 0) > 0) return hargaBeli;
+    return (hargaBeliRiwayat ?? 0) > 0 ? hargaBeliRiwayat : null;
+  }
+
+  int? unitCost(Map<int, ProductItem> products) {
+    if (hargaPokok != null) return hargaPokok;
+    final product = products[productId];
+    if (product == null || product.satuan.toLowerCase() != satuan.toLowerCase()) return null;
+    return (product.hargaBeli ?? 0) > 0 ? product.hargaBeli : null;
+  }
 
   int get diskon => hargaSatuan * qty - subtotal;
-  int? get pendapatan => (hargaBeli ?? 0) > 0 ? subtotal - hargaBeli! * qty : null;
+  int? get pendapatan => hargaPokok == null ? null : subtotal - hargaPokok! * qty;
 
   TransactionItemDetail({
     required this.id,
@@ -33,6 +46,7 @@ class TransactionItemDetail {
     required this.hargaSatuan,
     required this.subtotal,
     this.hargaBeli,
+    this.hargaBeliRiwayat,
   });
 
   factory TransactionItemDetail.fromJson(Map<String, dynamic> json) {
@@ -49,6 +63,7 @@ class TransactionItemDetail {
       hargaSatuan: priceVal,
       subtotal: subVal,
       hargaBeli: double.tryParse(json['harga_beli_snapshot']?.toString() ?? '')?.round(),
+      hargaBeliRiwayat: double.tryParse(json['harga_beli_riwayat']?.toString() ?? '')?.round(),
     );
   }
 
@@ -63,24 +78,54 @@ class TransactionItemDetail {
         'diskon_item': diskon,
         'subtotal': subtotal,
         'harga_beli_snapshot': hargaBeli,
+        'harga_beli_riwayat': hargaBeliRiwayat,
       };
 }
 
-int? approvedProfit(Iterable<SalesTransaction> transactions, {int? productId}) {
-  var profit = 0;
+class SalesIncome {
+  int gross = 0;
+  int omzet = 0;
+  int cost = 0;
+  int? accountedSales;
+  bool estimated = false;
+  final missing = <String>{};
+
+  int? get profit => missing.isEmpty ? omzet - cost
+      : accountedSales == null ? null : accountedSales! - cost;
+}
+
+SalesIncome approvedIncome(Iterable<SalesTransaction> transactions,
+    {int? productId, Map<int, ProductItem> products = const {}}) {
+  final result = SalesIncome();
   for (final tx in transactions) {
     if (tx.statusVerifikasi != StatusVerifikasiTransaksi.disetujui) continue;
-    if (tx.items.isEmpty) return null;
-    if (productId == null) profit += tx.total;
+    if (productId == null) {
+      result.omzet += tx.total;
+      if (tx.items.isEmpty) {
+        result.missing.add(tx.kodeTransaksi);
+        result.gross += tx.total;
+      }
+    }
     for (final item in tx.items) {
       if (productId != null && item.productId != productId) continue;
-      final cost = item.hargaBeli;
-      if (cost == null || cost <= 0) return null;
-      if (productId != null) profit += item.subtotal;
-      profit -= cost * item.qty;
+      result.gross += item.hargaSatuan * item.qty;
+      if (productId != null) result.omzet += item.subtotal;
+      final cost = item.unitCost(products);
+      if (cost == null) {
+        result.missing.add(item.namaBarang);
+        continue;
+      }
+      if (item.hargaPokok == null) result.estimated = true;
+      result.accountedSales = (result.accountedSales ?? 0) + item.subtotal;
+      result.cost += cost * item.qty;
     }
   }
-  return profit;
+  return result;
+}
+
+int? approvedProfit(Iterable<SalesTransaction> transactions, {int? productId}) {
+  final result = approvedIncome(transactions, productId: productId);
+  return result.missing.isEmpty ? result.profit : null;
 }
 
 class SalesTransaction {

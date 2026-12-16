@@ -52,7 +52,7 @@ class _StreetMapLayerState extends State<StreetMapLayer> {
         if (snapshot.hasError) {
           return TileLayer(
             urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-            userAgentPackageName: 'com.example.demo_app',
+            userAgentPackageName: 'com.agung.monsales',
             maxNativeZoom: 19,
           );
         }

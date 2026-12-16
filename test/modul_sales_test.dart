@@ -123,6 +123,31 @@ class _TestRealtimeTrackSalesPositionService extends SalesPositionService {
 }
 
 void main() {
+  test('HPP memakai snapshot, riwayat, lalu estimasi satuan yang sama', () {
+    final tx = TransactionService.defaultTransactions().first;
+    final products = {for (final p in InventoryService.defaultProducts()) p.id: p};
+    products[1]!.hargaBeli = 10000;
+    final partial = approvedIncome([tx], products: products);
+    expect(partial.omzet, 370000);
+    expect(partial.profit, 50000);
+    expect(partial.estimated, isTrue);
+    expect(partial.missing, {tx.items.last.namaBarang});
+    expect(tx.items.first.hargaBeli, isNull);
+    products[2]!.hargaBeli = 18000;
+    expect(approvedIncome([tx], products: products).profit, 90000);
+    products[1]!.satuan = 'Pcs';
+    expect(approvedIncome([tx], products: products, productId: 1).profit, isNull);
+    final historic = TransactionItemDetail.fromJson({
+      ...tx.items.first.toJson(),
+      'harga_beli_snapshot': '0.00',
+      'harga_beli_riwayat': '12000.00',
+    });
+    expect(historic.pendapatan, 30000);
+    expect(TransactionItemDetail.fromJson(historic.toJson()).hargaPokok, 12000);
+    final saved = TransactionItemDetail.fromJson({...historic.toJson(), 'harga_beli_snapshot': 11000});
+    expect(saved.unitCost(products), 11000);
+  });
+
   test('Profit per pak mencakup untung, impas, rugi dan modal kosong', () {
     final item = ProductItem.fromJson({
       'harga': 15000,
@@ -673,6 +698,8 @@ void main() {
     });
 
     testWidgets('Admin only sees dated attendance and income for today by default', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1024, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       final provider = AuthProvider()..useMock = true;
       await tester.runAsync(() async {
         expect(await provider.login('admin@majubersama.com', 'password123'), isTrue);
@@ -711,6 +738,8 @@ void main() {
     });
 
     testWidgets('FR05 Owner defaults to today and totals the selected product', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1024, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       final provider = AuthProvider();
       await tester.runAsync(() async {
         expect(await provider.login('owner@majubersama.com', 'password123'), isTrue);
@@ -735,7 +764,8 @@ void main() {
       await tester.tap(find.text('Plastik Kresek 1kg').last);
       await tester.pumpAndSettle();
       expect(find.text('Daftar Catatan Penjualan (1)'), findsOneWidget);
-      expect(find.text(TransactionService.formatRp(150000)), findsOneWidget);
+      expect(tester.widget<Text>(find.byKey(const ValueKey('approved-omzet'))).data,
+          TransactionService.formatRp(150000));
 
       await tester.tap(find.text('Reset Filter'));
       await tester.pumpAndSettle();
@@ -981,6 +1011,8 @@ void main() {
 
     for (final role in ['admin', 'owner']) {
       testWidgets('FR05 $role combines filters and reloads the selected period', (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1024, 1000));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
         final provider = AuthProvider()..useMock = true;
         await tester.runAsync(() async {
           expect(await provider.login('$role@majubersama.com', 'password123'), isTrue);
@@ -1005,7 +1037,8 @@ void main() {
         await tester.tap(find.widgetWithText(ChoiceChip, 'Menunggu'));
         await tester.pumpAndSettle();
         expect(find.text('Daftar Catatan Penjualan (1)'), findsOneWidget);
-        expect(find.text(TransactionService.formatRp(370000)), findsOneWidget);
+        expect(tester.widget<Text>(find.byKey(const ValueKey('approved-omzet'))).data,
+            TransactionService.formatRp(370000));
         expect(find.textContaining('Menunggu verifikasi: 1 catatan.'), findsOneWidget);
         expect(find.textContaining('Toko Sinar Makmur'), findsNothing);
 
@@ -1121,7 +1154,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Total Omzet Penjualan (Disetujui)'), findsOneWidget);
+      expect(find.text('Omzet disetujui'), findsOneWidget);
       expect(find.text('Catat Penjualan'), findsOneWidget);
       expect(find.textContaining('Warung Berkah Jaya'), findsOneWidget);
       expect(find.textContaining('Toko Sinar Makmur'), findsNothing);

@@ -41,6 +41,11 @@ class UserModel {
       role.toLowerCase() == 'admin' || role.toLowerCase() == 'administrator';
   bool get isSales => role.toLowerCase() == 'sales';
   bool get isManager => isSuperAdmin || isAdmin;
+  String get dashboardTitle {
+    if (isSuperAdmin) return 'Dashboard Owner';
+    if (isAdmin) return 'Dashboard Admin';
+    return 'Dashboard $roleDisplayTitle';
+  }
   bool get isSuspended => membershipStatus.toLowerCase() == 'ditangguhkan';
   bool get isGoogleLinked => googleId != null && googleId!.isNotEmpty;
   String get displayGoogleEmail =>

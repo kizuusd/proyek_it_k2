@@ -1,4 +1,4 @@
-package com.example.demo_app
+package com.agung.monsales
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -177,38 +177,43 @@ void main() {
     restored.dispose();
   });
 
-  testWidgets('Owner dashboard charts approved revenue and changes period',
-      (WidgetTester tester) async {
-    final authProvider = AuthProvider();
-    await tester.runAsync(() async {
-      await authProvider.login('owner@majubersama.com', 'password123');
-    });
+  for (final role in ['Owner', 'Admin']) {
+    testWidgets('$role dashboard charts approved revenue and changes period',
+        (WidgetTester tester) async {
+      final authProvider = AuthProvider();
+      await tester.runAsync(() async {
+        await authProvider.login('${role.toLowerCase()}@majubersama.com', 'password123');
+      });
 
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          ChangeNotifierProvider<AuthProvider>.value(value: authProvider),
-        ],
-        child: const MaterialApp(
-          home: HomeDashboardScreen(),
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AuthProvider>.value(value: authProvider),
+          ],
+          child: const MaterialApp(
+            home: HomeDashboardScreen(),
+          ),
         ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
-    // User yang sudah login dapat mengakses dashboard
-    expect(find.text('Akses Dashboard Dibatasi'), findsNothing);
-    await tester.pumpAndSettle();
-    expect(find.text('Dashboard Owner'), findsOneWidget);
-    expect(find.text('Omzet harian'), findsOneWidget);
-    expect(find.text('1 transaksi disetujui'), findsOneWidget);
-    expect(find.text('Rp 370.000'), findsOneWidget);
-    expect(find.text('Produk dengan omzet tertinggi'), findsOneWidget);
-    await tester.tap(find.text('4 minggu'));
-    await tester.pumpAndSettle();
-    expect(find.text('Omzet mingguan'), findsOneWidget);
-  });
+      // User yang sudah login dapat mengakses dashboard
+      expect(find.text('Akses Dashboard Dibatasi'), findsNothing);
+      await tester.pumpAndSettle();
+      expect(find.text('Dashboard $role'), findsOneWidget);
+      expect(find.text('Omzet harian'), findsOneWidget);
+      expect(find.text('1 transaksi disetujui'), findsOneWidget);
+      expect(find.text('Rp 370.000'), findsOneWidget);
+      expect(find.text('Produk dengan omzet tertinggi'), findsOneWidget);
+      await tester.tap(find.text('4 minggu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Omzet mingguan'), findsOneWidget);
+      await tester.tap(find.byTooltip('Menu'));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: find.byType(Drawer), matching: find.text('Dashboard $role')), findsOneWidget);
+    });
+  }
 
   testWidgets('FR09 screen displays Daftar Izin Sales with Approve and Reject buttons for Admin',
       (WidgetTester tester) async {

@@ -151,8 +151,18 @@ async function listTransactions(req, res) {
     const itemsByTx = {};
     if (txIds.length > 0) {
       const [itemRows] = await pool.query(
-        `SELECT ti.*, p.kode_barang, p.nama_barang, p.satuan
+        `SELECT ti.*, p.kode_barang, p.nama_barang, p.satuan,
+           CASE WHEN COALESCE(ti.harga_beli_snapshot, 0) <= 0
+             AND (ti.satuan_snapshot IS NULL OR ti.satuan_snapshot = p.satuan)
+           THEN (
+             SELECT pp.harga_beli FROM product_prices pp
+             WHERE pp.product_id = ti.product_id
+               AND pp.started_at <= t.created_at
+               AND (pp.ended_at IS NULL OR pp.ended_at > t.created_at)
+             ORDER BY pp.started_at DESC, pp.id DESC LIMIT 1
+           ) END AS harga_beli_riwayat
          FROM transaction_items ti
+         JOIN transactions t ON t.id = ti.transaction_id
          LEFT JOIN products p ON ti.product_id = p.id
          WHERE ti.transaction_id IN (?)
          ORDER BY ti.id ASC`,
@@ -168,6 +178,7 @@ async function listTransactions(req, res) {
           satuan: it.satuan_snapshot || it.satuan || 'Pack',
           qty: Number(it.qty || 0),
           harga_beli_snapshot: it.harga_beli_snapshot,
+          harga_beli_riwayat: it.harga_beli_riwayat,
           diskon_item: Number(it.diskon_item || 0),
           harga_satuan: Number(it.harga_satuan || 0),
           subtotal: Number(it.subtotal || 0),

@@ -58,21 +58,14 @@ class AppDrawer extends StatelessWidget {
     Color roleBadgeColor;
     Color rolePrimaryColor;
     LinearGradient roleGradient;
-    if (user?.isSuperAdmin == true) {
+    final isManagerial = user?.isManager == true;
+    if (isManagerial) {
       roleBadgeColor = const Color(0xFF581C87);
       rolePrimaryColor = const Color(0xFF6B21A8);
       roleGradient = const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [Color(0xFF6B21A8), Color(0xFF4C1D95)],
-      );
-    } else if (user?.isAdmin == true) {
-      roleBadgeColor = Colors.blue.shade800;
-      rolePrimaryColor = const Color(0xFF1D4ED8);
-      roleGradient = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFF1D4ED8), Color(0xFF1E3A8A)],
       );
     } else {
       roleBadgeColor = const Color(0xFF065F46);
@@ -84,8 +77,6 @@ class AppDrawer extends StatelessWidget {
       );
     }
 
-    final bool isManagerial =
-        (user?.isSuperAdmin == true || user?.isAdmin == true);
     final String izinMenuTitle =
         isManagerial ? 'Daftar Izin Sales' : 'Pengajuan Izin Sales';
 
@@ -204,7 +195,7 @@ class AppDrawer extends StatelessWidget {
                 _buildDrawerItem(
                   context: context,
                   icon: Icons.dashboard_rounded,
-                  title: user?.isSuperAdmin == true ? 'Dashboard Owner' : 'Dashboard Sales',
+                  title: isManagerial ? user!.dashboardTitle : 'Dashboard Sales',
                   routeName: 'dashboard',
                   onTap: () {
                     Navigator.of(context).pop();
@@ -424,16 +415,12 @@ class AppDrawer extends StatelessWidget {
   }) {
     final bool isSelected = currentRoute == routeName;
     final user = context.read<AuthProvider>().currentUser;
-    final Color activeColor = user?.isSuperAdmin == true
+    final Color activeColor = user?.isManager == true
         ? const Color(0xFF6B21A8)
-        : (user?.isAdmin == true
-            ? const Color(0xFF1D4ED8)
-            : const Color(0xFF047857));
-    final Color activeBgColor = user?.isSuperAdmin == true
+        : const Color(0xFF047857);
+    final Color activeBgColor = user?.isManager == true
         ? context.adaptiveColor(const Color(0xFFF3E8FF))
-        : (user?.isAdmin == true
-            ? context.adaptiveColor(const Color(0xFFEFF6FF))
-            : context.adaptiveColor(const Color(0xFFECFDF5)));
+        : context.adaptiveColor(const Color(0xFFECFDF5));
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
