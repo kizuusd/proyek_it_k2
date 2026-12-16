@@ -169,21 +169,8 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ message: 'Nama barang wajib diisi.' });
     }
 
-    const finalKode =
-      kode_barang && String(kode_barang).trim() !== ''
-        ? String(kode_barang).trim().toUpperCase()
-        : `BRG-${String(Date.now()).slice(-3)}`;
-
-    // Cek duplikasi kode_barang pada produk aktif
-    const [dupRows] = await pool.query(
-      'SELECT id FROM products WHERE UPPER(kode_barang) = ? AND deleted_at IS NULL LIMIT 1',
-      [finalKode]
-    );
-    if (dupRows.length > 0) {
-      return res.status(409).json({
-        message: `Kode barang '${finalKode}' sudah digunakan oleh produk lain.`,
-      });
-    }
+    const requestedCode = String(kode_barang ?? '').trim().toUpperCase();
+    const automatic = !requestedCode || req.body.auto_kode === true;
 
     const finalKategori =
       kategori && String(kategori).trim() !== '' ? String(kategori).trim() : 'Plastik';
@@ -206,8 +193,29 @@ router.post('/', async (req, res) => {
     }
     const conn = await pool.getConnection();
     let newProductId;
+    let finalKode = requestedCode;
+    let locked = false;
     try {
+      // Serialize code allocation across API instances, including an empty catalog.
+      const [[lock]] = await conn.query("SELECT GET_LOCK(CONCAT(DATABASE(), ':product-code'), 3) AS acquired");
+      locked = Number(lock.acquired) === 1;
+      if (!locked) return res.status(503).json({ message: 'Katalog sedang sibuk. Coba simpan kembali.' });
       await conn.beginTransaction();
+      const [duplicates] = await conn.query(
+        'SELECT id FROM products WHERE UPPER(TRIM(kode_barang)) = ? AND deleted_at IS NULL LIMIT 1',
+        [requestedCode]
+      );
+      if (duplicates.length && !automatic) {
+        await conn.rollback();
+        return res.status(409).json({ message: `Kode barang '${requestedCode}' sudah digunakan. Pilih kode lain.` });
+      }
+      if (!requestedCode || duplicates.length) {
+        const [[row]] = await conn.query(
+          `SELECT COALESCE(MAX(CAST(SUBSTRING(TRIM(kode_barang), 5) AS UNSIGNED)), 0) + 1 AS next_code
+           FROM products WHERE UPPER(TRIM(kode_barang)) REGEXP '^BRG-[0-9]{1,15}$'`
+        );
+        finalKode = 'BRG-' + String(row.next_code).padStart(3, '0');
+      }
       const [insertResult] = await conn.query(
         `INSERT INTO products
           (kode_barang, nama_barang, kategori, deskripsi, satuan, stok_gudang, foto_url, is_active, created_by, created_at, updated_at)
@@ -237,7 +245,11 @@ router.post('/', async (req, res) => {
       await conn.rollback();
       throw error;
     } finally {
-      conn.release();
+      try {
+        if (locked) await conn.query("SELECT RELEASE_LOCK(CONCAT(DATABASE(), ':product-code'))");
+      } finally {
+        conn.release();
+      }
     }
 
     // Jika ditambahkan oleh Sales atau disertai stok_sales awal, catat ke sales_inventory

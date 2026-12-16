@@ -796,6 +796,18 @@ class InventoryService {
     } catch (_) {}
   }
 
+  static String nextProductCode(Iterable<String> codes) {
+    final pattern = RegExp(r'^BRG-([0-9]+)$');
+    var highest = BigInt.zero;
+    for (final code in codes) {
+      final match = pattern.firstMatch(code.trim().toUpperCase());
+      if (match == null) continue;
+      final number = BigInt.parse(match[1]!);
+      if (number > highest) highest = number;
+    }
+    return 'BRG-${(highest + BigInt.one).toString().padLeft(3, '0')}';
+  }
+
   static Future<List<ProductItem>> fetchProducts({int? salesId}) async {
     final cached = await loadCachedProducts();
     if (isTestEnv) return cached;
@@ -810,22 +822,12 @@ class InventoryService {
           .timeout(const Duration(milliseconds: 2000));
       if (response.statusCode == 200) {
         final body = jsonDecode(response.body);
-        final data = body['data'] as List<dynamic>? ?? [];
-        if (data.isNotEmpty) {
-          final fetched = data
-              .map((e) => ProductItem.fromJson(Map<String, dynamic>.from(e as Map)))
-              .toList();
-          final Map<int, ProductItem> map = {};
-          for (final p in cached) {
-            map[p.id] = p;
-          }
-          for (final p in fetched) {
-            map[p.id] = p;
-          }
-          final merged = map.values.toList()..sort((a, b) => a.id.compareTo(b.id));
-          await saveCachedProducts(merged);
-          return merged;
-        }
+        // GET /products returns the complete catalog, including inactive items.
+        final fetched = (body['data'] as List)
+            .map((row) => ProductItem.fromJson(row as Map<String, dynamic>))
+            .toList();
+        await saveCachedProducts(fetched);
+        return fetched;
       }
     } catch (_) {}
     return cached;

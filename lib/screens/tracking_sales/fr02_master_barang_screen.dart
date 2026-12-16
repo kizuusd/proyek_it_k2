@@ -25,6 +25,8 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
   List<StockRequestItem> _requests = InventoryService.defaultStockRequests();
   bool _isLoading = false;
   bool _isSaving = false;
+  String? _saveError;
+  String? _suggestedCode;
 
   // Filter & Pencarian Tabel Manajemen Produk
   final TextEditingController _searchCtrl = TextEditingController();
@@ -39,7 +41,6 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
   final TextEditingController _kodeBarangCtrl = TextEditingController(text: 'BRG-001');
   final TextEditingController _namaBarangCtrl = TextEditingController();
   final TextEditingController _deskripsiCtrl = TextEditingController();
-  final _modalCtrl = TextEditingController();
   final TextEditingController _stokGudangCtrl = TextEditingController();
   String _formSatuan = 'Pack';
   String _formKategori = 'Plastik';
@@ -58,7 +59,6 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
     _kodeBarangCtrl.dispose();
     _namaBarangCtrl.dispose();
     _deskripsiCtrl.dispose();
-    _modalCtrl.dispose();
     _stokGudangCtrl.dispose();
     super.dispose();
   }
@@ -66,64 +66,57 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
   Future<void> _loadData() async {
     final cachedProds = await InventoryService.loadCachedProducts();
     final cachedReqs = await InventoryService.loadCachedRequests();
-      if (mounted) {
-        setState(() {
-          _products = cachedProds;
-          _requests = cachedReqs;
-          if (_editingProduct == null) {
-            _kodeBarangCtrl.text =
-                'BRG-${(_products.length + 1).toString().padLeft(3, '0')}';
-          }
-        });
-      }
-
-      if (InventoryService.isTestEnv) return;
-
-      if (!mounted) return;
-      setState(() => _isLoading = true);
-      try {
-        final authProvider = Provider.of<AuthProvider>(context, listen: false);
-        final user = authProvider.currentUser;
-        final isManager = (user?.isSuperAdmin == true || user?.isAdmin == true);
-        final salesId = isManager ? null : user?.id;
-        final fetchedProds = await InventoryService.fetchProducts(salesId: user?.id);
-        final fetchedReqs = await InventoryService.fetchStockRequests(salesId: salesId);
-        if (mounted) {
-          setState(() {
-            _products = fetchedProds;
-            _requests = fetchedReqs;
-            if (_editingProduct == null) {
-              _kodeBarangCtrl.text =
-                  'BRG-${(_products.length + 1).toString().padLeft(3, '0')}';
-            }
-          });
-        }
-      } catch (_) {
-      } finally {
-        if (mounted) setState(() => _isLoading = false);
-      }
-    }
-
-    void _prepareFormForNewProduct() {
-      final nextNum = _products.length + 1;
-      final suggestedCode = 'BRG-${nextNum.toString().padLeft(3, '0')}';
+    if (mounted) {
       setState(() {
-        _editingProduct = null;
-        _kodeBarangCtrl.text = suggestedCode;
-        _namaBarangCtrl.clear();
-        _deskripsiCtrl.clear();
-        _stokGudangCtrl.clear();
-        _modalCtrl.clear();
-        _formSatuan = 'Pack';
-        _formKategori = 'Plastik';
-        _formFotoUrl = 'preset:plastik';
-        _formIsActive = true;
+        _products = cachedProds;
+        _requests = cachedReqs;
       });
     }
+
+    if (InventoryService.isTestEnv) return;
+
+    if (!mounted) return;
+    setState(() => _isLoading = true);
+    try {
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      final user = authProvider.currentUser;
+      final isManager = (user?.isSuperAdmin == true || user?.isAdmin == true);
+      final salesId = isManager ? null : user?.id;
+      final fetchedProds = await InventoryService.fetchProducts(salesId: user?.id);
+      final fetchedReqs = await InventoryService.fetchStockRequests(salesId: salesId);
+      if (mounted) {
+        setState(() {
+          _products = fetchedProds;
+          _requests = fetchedReqs;
+        });
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  void _prepareFormForNewProduct() {
+    final suggestedCode = InventoryService.nextProductCode(_products.map((p) => p.kodeBarang));
+    setState(() {
+      _editingProduct = null;
+      _saveError = null;
+      _suggestedCode = suggestedCode;
+      _kodeBarangCtrl.text = suggestedCode;
+      _namaBarangCtrl.clear();
+      _deskripsiCtrl.clear();
+      _stokGudangCtrl.clear();
+      _formSatuan = 'Pack';
+      _formKategori = 'Plastik';
+      _formFotoUrl = 'preset:plastik';
+      _formIsActive = true;
+    });
+  }
 
   void _prepareFormForEditProduct(ProductItem item) {
     setState(() {
       _editingProduct = item;
+      _saveError = null;
       _kodeBarangCtrl.text = item.kodeBarang;
       _namaBarangCtrl.text = item.namaBarang;
       _deskripsiCtrl.text = item.deskripsi;
@@ -238,6 +231,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
   // SIMPAN PRODUK BARU ATAU UPDATE PRODUK (OLEH ADMIN / OWNER / SALES)
   // ============================================================
   Future<void> _saveProduct({bool closeDialogOnSuccess = false}) async {
+    if (_isSaving) return;
     final activeFormState =
         closeDialogOnSuccess ? _dialogFormKey.currentState : _formKey.currentState;
     if (activeFormState != null && !activeFormState.validate()) return;
@@ -260,7 +254,10 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
     final deskripsi = _deskripsiCtrl.text.trim();
     final stok = int.tryParse(_stokGudangCtrl.text.trim()) ?? 0;
 
-    setState(() => _isSaving = true);
+    setState(() {
+      _isSaving = true;
+      _saveError = null;
+    });
 
     if (_editingProduct != null) {
       // Mode Edit Produk
@@ -335,22 +332,14 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
     }
 
     // Mode Tambah Barang Baru
-    final existingIdx = _products.indexWhere(
-      (p) => p.kodeBarang.toUpperCase() == kode,
-    );
-
     final nextId = _products.isEmpty
         ? 1
         : (_products.map((e) => e.id).reduce((a, b) => a > b ? a : b) + 1);
-    final finalKode = existingIdx != -1
-        ? 'BRG-${nextId.toString().padLeft(3, '0')}'
-        : kode;
-
-    final modal = isManager ? int.tryParse(_modalCtrl.text.trim()) : null;
+    final automatic = kode == _suggestedCode;
+    final dialog = closeDialogOnSuccess ? ModalRoute.of(_dialogFormKey.currentContext!) : null;
     ProductItem createdItem = ProductItem(
-      hargaBeli: modal,
       id: nextId,
-      kodeBarang: finalKode,
+      kodeBarang: kode,
       namaBarang: nama,
       kategori: _formKategori,
       deskripsi: deskripsi,
@@ -364,47 +353,54 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
     if (!InventoryService.isTestEnv) {
       try {
         final token = await SessionService().getToken();
-        final response = await http
-            .post(
-              Uri.parse('${AuthService.activeBaseUrl}/products'),
-              headers: {
-                if (token != null) 'Authorization': 'Bearer $token',
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-              },
-              body: jsonEncode({
-                'kode_barang': finalKode,
-                if (modal != null) 'harga_beli': modal,
-                'nama_barang': nama,
-                'kategori': _formKategori,
-                'deskripsi': deskripsi,
-                'satuan': _formSatuan,
-                'stok_gudang': stok,
-                if (!isManager) 'stok_sales': stok < 0 ? 0 : stok,
-                if (!isManager) 'sales_id': currentUser?.id,
-                'foto_url': _formFotoUrl,
-                'is_active': _formIsActive ? 1 : 0,
-                'created_by': currentUser?.id ?? 1,
-              }),
-            )
-            .timeout(const Duration(seconds: 6));
+        final payload = <String, dynamic>{
+          'kode_barang': kode,
+          'auto_kode': automatic,
+          'nama_barang': nama,
+          'kategori': createdItem.kategori,
+          'deskripsi': deskripsi,
+          'satuan': createdItem.satuan,
+          'stok_gudang': stok,
+          if (!isManager) 'stok_sales': createdItem.stokSales,
+          if (!isManager) 'sales_id': currentUser?.id,
+          'foto_url': createdItem.fotoUrl,
+          'is_active': createdItem.isActive ? 1 : 0,
+          'created_by': currentUser?.id ?? 1,
+        };
+        Future<http.Response> submit() => http.post(
+          Uri.parse('${AuthService.activeBaseUrl}/products'),
+          headers: {
+            if (token != null) 'Authorization': 'Bearer $token',
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          body: jsonEncode(payload),
+        ).timeout(const Duration(seconds: 8));
 
-        if (response.statusCode == 201 || response.statusCode == 200) {
-          final body = jsonDecode(response.body);
-          if (body['data'] != null) {
-            createdItem = ProductItem.fromJson(Map<String, dynamic>.from(body['data']));
-          }
-        } else {
+        var response = await submit();
+        // Older servers reject a stale suggestion. Only retry a confirmed conflict.
+        if (response.statusCode == 409 && automatic) {
+          final latest = await InventoryService.fetchProducts(salesId: currentUser?.id);
+          payload['kode_barang'] = InventoryService.nextProductCode([
+            kode, ...latest.map((p) => p.kodeBarang),
+          ]);
+          response = await submit();
+        }
+        final body = jsonDecode(response.body);
+        if (response.statusCode != 201 && response.statusCode != 200) {
+          _saveError = response.statusCode == 409
+              ? 'Kode ${payload['kode_barang']} sudah digunakan. Masukkan kode lain.'
+              : response.statusCode < 500 ? body['message'] as String? : null;
           throw StateError('Produk gagal disimpan');
         }
+        createdItem = ProductItem.fromJson(body['data'] as Map<String, dynamic>);
       } catch (_) {
-        if (modal != null) {
-          if (!mounted) return;
-          setState(() => _isSaving = false);
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Barang dan modal belum tersimpan. Periksa koneksi dan sesi akun.')));
-          return;
-        }
+        if (!mounted) return;
+        setState(() {
+          _isSaving = false;
+          _saveError ??= 'Penyimpanan belum terkonfirmasi. Periksa koneksi dan muat ulang katalog sebelum mencoba lagi.';
+        });
+        return;
       }
     }
 
@@ -412,13 +408,13 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
     setState(() {
       _products.add(createdItem);
       _isSaving = false;
-      _kodeBarangCtrl.text = 'BRG-${(_products.length + 1).toString().padLeft(3, '0')}';
+      _kodeBarangCtrl.clear();
       _namaBarangCtrl.clear();
       _deskripsiCtrl.clear();
       _stokGudangCtrl.clear();
     });
 
-    if (closeDialogOnSuccess && Navigator.canPop(context)) {
+    if (dialog?.isCurrent == true) {
       Navigator.pop(context);
     }
 
@@ -615,7 +611,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
             child: SingleChildScrollView(
               child: _buildTambahBarangFormCard(
                 isInsideDialog: true,
-                onDialogStateChanged: () => setDialogState(() {}),
+                onDialogStateChanged: () { if (ctx.mounted) setDialogState(() {}); },
               ),
             ),
           ),
@@ -2529,6 +2525,11 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
 
             const SizedBox(height: 20),
 
+            if (_saveError != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(_saveError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              ),
             // Tombol "Simpan Produk"
             SizedBox(
               width: double.infinity,
@@ -2542,7 +2543,12 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                 ),
                 onPressed: _isSaving
                     ? null
-                    : () => _saveProduct(closeDialogOnSuccess: isInsideDialog),
+                    : () async {
+                        final saving = _saveProduct(closeDialogOnSuccess: isInsideDialog);
+                        onDialogStateChanged?.call();
+                        await saving;
+                        onDialogStateChanged?.call();
+                      },
                 icon: _isSaving
                     ? const SizedBox(
                         width: 16,
@@ -2598,7 +2604,14 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
               borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
             ),
           ),
-          validator: (v) => (v == null || v.trim().isEmpty) ? 'Kode barang wajib diisi' : null,
+          validator: (v) {
+            final code = v?.trim().toUpperCase() ?? '';
+            if (code.isEmpty) return 'Kode barang wajib diisi';
+            if (_products.any((p) => p.id != _editingProduct?.id && p.kodeBarang.trim().toUpperCase() == code)) {
+              return 'Kode sudah digunakan. Masukkan kode lain.';
+            }
+            return null;
+          },
         ),
 
         const SizedBox(height: 14),
@@ -2788,26 +2801,6 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
 
         const SizedBox(height: 14),
 
-        if (_editingProduct == null && context.read<AuthProvider>().currentUser?.isManager == true) ...[
-          TextFormField(
-            controller: _modalCtrl,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Modal barang per unit (Rp)',
-              hintText: 'Contoh 12000',
-              helperText: 'Harga beli untuk menghitung profit',
-              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              border: OutlineInputBorder(),
-            ),
-            validator: (value) {
-              if (value == null || value.trim().isEmpty) return null;
-              final cost = int.tryParse(value.trim());
-              return cost == null || cost <= 0 || cost > 9999999999999
-                  ? 'Masukkan nominal rupiah positif' : null;
-            },
-          ),
-          const SizedBox(height: 14),
-        ],
         // Foto Produk
         Text(
           'Foto Produk',

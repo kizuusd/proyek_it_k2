@@ -618,6 +618,12 @@ void main() {
     expect(tester.widget<TextFormField>(find.byType(TextFormField).first).controller!.text, '5');
   });
 
+  test('Product codes follow the highest BRG number even with gaps and custom codes', () {
+    expect(InventoryService.nextProductCode([]), 'BRG-001');
+    expect(InventoryService.nextProductCode(['BRG-001', 'X200', ' brg-004 ']), 'BRG-005');
+    expect(InventoryService.nextProductCode(['BRG-999', 'BRG-123A']), 'BRG-1000');
+  });
+
   testWidgets('FR02 & FR10 Sales, Admin, and Owner can add products and approve sales stock requests',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1280, 1400);
@@ -635,6 +641,11 @@ void main() {
       await adminProvider.login('admin@majubersama.com', 'password123');
     });
     await InventoryService.saveCachedRequests([]);
+
+    await InventoryService.saveCachedProducts([
+      ...InventoryService.defaultProducts().take(2),
+      ProductItem(id: 4, kodeBarang: 'BRG-004', namaBarang: 'Produk tersimpan'),
+    ]);
 
     // 1. Uji Manajemen Produk (FR02) untuk Admin / Owner & Sales
     await tester.pumpWidget(
@@ -676,12 +687,19 @@ void main() {
       find.byType(TextFormField).at(3),
       '50',
     );
-    expect(find.text('Modal barang per unit (Rp)'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField).at(4), '9500');
+    expect(find.text('Modal barang per unit (Rp)'), findsNothing);
+    final codeField = find.byType(TextFormField).first;
+    expect(tester.widget<TextFormField>(codeField).controller!.text, 'BRG-005');
+    await tester.enterText(codeField, 'brg-004');
+    await tester.tap(find.text('Simpan Produk'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kode sudah digunakan. Masukkan kode lain.'), findsOneWidget);
+    expect((await InventoryService.loadCachedProducts()).length, 3);
+    await tester.enterText(codeField, 'BRG-005');
     await tester.tap(find.text('Simpan Produk'));
     await tester.pumpAndSettle();
     final saved = await InventoryService.loadCachedProducts();
-    expect(saved.firstWhere((p) => p.namaBarang == 'Plastik PP 25x35').hargaBeli, 9500);
+    expect(saved.firstWhere((p) => p.namaBarang == 'Plastik PP 25x35').hargaBeli, isNull);
 
     expect(find.text('Simpan Produk'), findsNothing);
     expect(find.text('Plastik PP 25x35'), findsWidgets);
