@@ -82,9 +82,9 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
     final activeSales = _salesList.where((s) => s.isActive && !s.isSuspended).toList();
     if (activeSales.isEmpty && editing == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Tidak ada Sales aktif yang tersedia untuk dijadwalkan.'),
-          backgroundColor: Colors.redAccent,
+        SnackBar(
+          content: const Text('Tidak ada Sales aktif yang tersedia untuk dijadwalkan.'),
+          backgroundColor: context.dangerFill,
         ),
       );
       return;
@@ -380,7 +380,7 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(e.toString().replaceFirst('Exception: ', '')),
-                            backgroundColor: Colors.redAccent,
+                            backgroundColor: context.dangerFill,
                             behavior: SnackBarBehavior.floating,
                           ),
                         );
@@ -431,7 +431,7 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
           actions: [
             TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: const Text('Tutup')),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+              style: ElevatedButton.styleFrom(backgroundColor: context.dangerFill),
               onPressed: saving
                   ? null
                   : () async {
@@ -464,7 +464,7 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(e.toString().replaceFirst('Exception: ', '')),
-                            backgroundColor: Colors.redAccent,
+                            backgroundColor: context.dangerFill,
                           ),
                         );
                       }
@@ -646,7 +646,7 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(e.toString().replaceFirst('Exception: ', '')),
-                            backgroundColor: Colors.redAccent,
+                            backgroundColor: context.dangerFill,
                           ),
                         );
                       }
@@ -948,7 +948,7 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                   ),
                   if (item.status != StatusKunjungan.dibatalkan)
                     TextButton.icon(
-                      style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+                      style: TextButton.styleFrom(foregroundColor: context.adaptiveColor(Colors.redAccent)),
                       onPressed: () => _showCancelRouteDialog(item),
                       icon: const Icon(Icons.cancel_outlined, size: 16),
                       label: const Text('Batalkan', style: TextStyle(fontSize: 12)),

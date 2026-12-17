@@ -110,9 +110,9 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
     final activeProducts = _products.where((p) => p.isActive).toList();
     if (activeProducts.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Tidak ada produk aktif yang tersedia untuk transaksi.'),
-          backgroundColor: Colors.redAccent,
+        SnackBar(
+          content: const Text('Tidak ada produk aktif yang tersedia untuk transaksi.'),
+          backgroundColor: context.dangerFill,
         ),
       );
       return;
@@ -281,9 +281,9 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                           final q = qty;
                           if (q <= 0) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Jumlah harus lebih besar dari 0.'),
-                                backgroundColor: Colors.redAccent,
+                              SnackBar(
+                                content: const Text('Jumlah harus lebih besar dari 0.'),
+                                backgroundColor: context.dangerFill,
                               ),
                             );
                             return;
@@ -440,7 +440,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(e.toString().replaceFirst('Exception: ', '')),
-                            backgroundColor: Colors.redAccent,
+                            backgroundColor: context.dangerFill,
                             behavior: SnackBarBehavior.floating,
                           ),
                         );
@@ -487,7 +487,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(e.toString().replaceFirst('Exception: ', '')),
-          backgroundColor: Colors.redAccent,
+          backgroundColor: context.dangerFill,
         ),
       );
     }
@@ -536,7 +536,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
           actions: [
             TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: const Text('Tutup')),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+              style: ElevatedButton.styleFrom(backgroundColor: context.dangerFill),
               onPressed: saving
                   ? null
                   : () async {
@@ -571,7 +571,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(e.toString().replaceFirst('Exception: ', '')),
-                            backgroundColor: Colors.redAccent,
+                            backgroundColor: context.dangerFill,
                           ),
                         );
                       }
@@ -1013,7 +1013,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                         const SizedBox(width: 6),
                         OutlinedButton(
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.redAccent,
+                            foregroundColor: context.adaptiveColor(Colors.redAccent),
                             side: const BorderSide(color: Colors.redAccent),
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             minimumSize: Size.zero,
@@ -1025,7 +1025,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                       if (isManager && tx.statusVerifikasi == StatusVerifikasiTransaksi.disetujui)
                         OutlinedButton(
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.orange.shade800,
+                            foregroundColor: context.adaptiveColor(Colors.orange.shade800),
                             side: BorderSide(color: Colors.orange.shade300),
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             minimumSize: Size.zero,

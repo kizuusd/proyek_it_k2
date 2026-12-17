@@ -79,7 +79,7 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
         messenger.showSnackBar(
           SnackBar(
             content: Text(authProvider.errorMessage ?? 'Gagal memperbarui foto profil.'),
-            backgroundColor: Colors.redAccent,
+            backgroundColor: context.dangerFill,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -89,7 +89,7 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Gagal memilih file gambar: $e'),
-          backgroundColor: Colors.redAccent,
+          backgroundColor: context.dangerFill,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -147,7 +147,7 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
               ),
             ],
           ),
-          backgroundColor: Colors.redAccent,
+          backgroundColor: context.dangerFill,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -344,7 +344,7 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
         messenger.showSnackBar(
           SnackBar(
             content: Text(authProvider.errorMessage ?? 'Gagal menautkan akun Google.'),
-            backgroundColor: Colors.redAccent,
+            backgroundColor: this.context.dangerFill,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -354,7 +354,7 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
       messenger.showSnackBar(
         SnackBar(
           content: Text('Gagal memilih akun Google: $e'),
-          backgroundColor: Colors.redAccent,
+          backgroundColor: this.context.dangerFill,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -480,9 +480,9 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
               final email = emailController.text.trim();
               if (email.isEmpty) {
                 messenger.showSnackBar(
-                  const SnackBar(
-                    content: Text('Silakan masukkan alamat email Gmail yang ingin ditautkan.'),
-                    backgroundColor: Colors.redAccent,
+                  SnackBar(
+                    content: const Text('Silakan masukkan alamat email Gmail yang ingin ditautkan.'),
+                    backgroundColor: this.context.dangerFill,
                     behavior: SnackBarBehavior.floating,
                   ),
                 );
@@ -504,7 +504,7 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                 messenger.showSnackBar(
                   SnackBar(
                     content: Text(authProvider.errorMessage ?? 'Gagal menautkan akun Google.'),
-                    backgroundColor: Colors.redAccent,
+                    backgroundColor: this.context.dangerFill,
                     behavior: SnackBarBehavior.floating,
                   ),
                 );
@@ -543,7 +543,7 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent,
+              backgroundColor: this.context.dangerFill,
               minimumSize: Size.zero,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -557,7 +557,7 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                 messenger.showSnackBar(
                   SnackBar(
                     content: const Text('Tautan Akun Google telah diputuskan.'),
-                    backgroundColor: Colors.orange,
+                    backgroundColor: this.context.warningFill,
                     behavior: SnackBarBehavior.floating,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
@@ -566,7 +566,7 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                 messenger.showSnackBar(
                   SnackBar(
                     content: Text(authProvider.errorMessage ?? 'Gagal memutuskan tautan akun Google.'),
-                    backgroundColor: Colors.redAccent,
+                    backgroundColor: this.context.dangerFill,
                     behavior: SnackBarBehavior.floating,
                   ),
                 );
@@ -606,7 +606,7 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent,
+              backgroundColor: context.dangerFill,
               minimumSize: Size.zero,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

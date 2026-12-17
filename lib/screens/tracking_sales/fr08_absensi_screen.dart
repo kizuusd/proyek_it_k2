@@ -234,7 +234,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(e.toString().replaceFirst('Exception: ', '')),
-          backgroundColor: Colors.redAccent,
+          backgroundColor: context.dangerFill,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -277,7 +277,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(e.toString().replaceFirst('Exception: ', '')),
-          backgroundColor: Colors.redAccent,
+          backgroundColor: context.dangerFill,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -432,7 +432,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(e.toString().replaceFirst('Exception: ', '')),
-                            backgroundColor: Colors.redAccent,
+                            backgroundColor: context.dangerFill,
                             behavior: SnackBarBehavior.floating,
                           ),
                         );
@@ -850,7 +850,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF047857),
-                    disabledBackgroundColor: Colors.grey.shade300,
+                    disabledBackgroundColor: context.isDark ? null : Colors.grey.shade300,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
@@ -869,7 +869,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFDC2626),
-                    disabledBackgroundColor: Colors.grey.shade300,
+                    disabledBackgroundColor: context.isDark ? null : Colors.grey.shade300,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
@@ -983,8 +983,8 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
         ),
         child: Column(
           children: [
-            Text(val, style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: fg)),
-            Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg)),
+            Text(val, style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: context.adaptiveColor(fg))),
+            Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: context.adaptiveColor(fg))),
           ],
         ),
       ),

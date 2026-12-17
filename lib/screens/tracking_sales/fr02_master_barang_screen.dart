@@ -244,9 +244,9 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
     final nama = _namaBarangCtrl.text.trim();
     if (kode.isEmpty || nama.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Kode barang dan nama barang wajib diisi.'),
-          backgroundColor: kDangerColor,
+        SnackBar(
+          content: const Text('Kode barang dan nama barang wajib diisi.'),
+          backgroundColor: context.isDark ? context.dangerFill : kDangerColor,
         ),
       );
       return;
@@ -1189,7 +1189,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Pengajuan "${item.namaBarang}" ditolak.'),
-        backgroundColor: Colors.redAccent,
+        backgroundColor: context.dangerFill,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -1211,7 +1211,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: context.adaptiveColor(const Color(0xFFFEF3C7)),
+                  color: context.tintColor(const Color(0xFFFEF3C7)),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(Icons.notifications_active_outlined, color: context.adaptiveColor(const Color(0xFFD97706))),
@@ -1979,7 +1979,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                             style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.bold,
-                              color: badgeFg,
+                              color: context.adaptiveColor(badgeFg),
                             ),
                           ),
                         ),
@@ -2274,7 +2274,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: badgeFg,
+                    color: context.adaptiveColor(badgeFg),
                   ),
                 ),
               ),
@@ -2597,11 +2597,11 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
+              borderSide: BorderSide(color: context.fieldBorderColor),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
+              borderSide: BorderSide(color: context.fieldBorderColor),
             ),
           ),
           validator: (v) {
@@ -2641,11 +2641,11 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
+              borderSide: BorderSide(color: context.fieldBorderColor),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
+              borderSide: BorderSide(color: context.fieldBorderColor),
             ),
           ),
           validator: (v) => (v == null || v.trim().isEmpty) ? 'Nama barang wajib diisi' : null,
@@ -2670,11 +2670,11 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
             contentPadding: const EdgeInsets.all(12),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
+              borderSide: BorderSide(color: context.fieldBorderColor),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
+              borderSide: BorderSide(color: context.fieldBorderColor),
             ),
           ),
         ),
@@ -2705,11 +2705,11 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
+                    borderSide: BorderSide(color: context.fieldBorderColor),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
+                    borderSide: BorderSide(color: context.fieldBorderColor),
                   ),
                 ),
                 items: ['Pack', 'Botol', 'Pcs', 'Dus', 'Karton', 'Box', 'Kg']
@@ -2735,11 +2735,11 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
+                    borderSide: BorderSide(color: context.fieldBorderColor),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
+                    borderSide: BorderSide(color: context.fieldBorderColor),
                   ),
                 ),
                 items: ['Plastik', 'Sembako', 'Minuman', 'Lainnya']
@@ -2785,11 +2785,11 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
+              borderSide: BorderSide(color: context.fieldBorderColor),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
+              borderSide: BorderSide(color: context.fieldBorderColor),
             ),
           ),
           validator: (v) {

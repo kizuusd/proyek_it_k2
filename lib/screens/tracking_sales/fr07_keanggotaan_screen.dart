@@ -292,7 +292,7 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
                         messenger.showSnackBar(
                           SnackBar(
                             content: Text(authProvider.errorMessage ?? 'Gagal memperbarui profil.'),
-                            backgroundColor: Colors.redAccent,
+                            backgroundColor: context.dangerFill,
                             behavior: SnackBarBehavior.floating,
                           ),
                         );
@@ -423,7 +423,7 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
                         messenger.showSnackBar(
                           SnackBar(
                             content: Text(authProvider.errorMessage ?? 'Gagal mengubah status keanggotaan.'),
-                            backgroundColor: Colors.redAccent,
+                            backgroundColor: context.dangerFill,
                             behavior: SnackBarBehavior.floating,
                           ),
                         );
@@ -663,7 +663,7 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
                 child: const Text('Batal'),
               ),
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+                style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
                 onPressed: deleting
                     ? null
                     : () async {
@@ -757,10 +757,10 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
                     padding: const EdgeInsets.all(14),
                     margin: const EdgeInsets.only(bottom: 14),
                     decoration: BoxDecoration(
-                      color: isManager ? Colors.blue.shade50 : Colors.amber.shade50,
+                      color: context.adaptiveColor(isManager ? Colors.blue.shade50 : Colors.amber.shade50),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: isManager ? Colors.blue.shade200 : Colors.amber.shade200,
+                        color: context.adaptiveColor(isManager ? Colors.blue.shade200 : Colors.amber.shade200),
                       ),
                     ),
                     child: Row(
@@ -768,7 +768,7 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
                       children: [
                         Icon(
                           isManager ? Icons.verified_user_outlined : Icons.info_outline,
-                          color: isManager ? Colors.blue.shade700 : Colors.amber.shade800,
+                          color: context.adaptiveColor(isManager ? Colors.blue.shade700 : Colors.amber.shade800),
                           size: 20,
                         ),
                         const SizedBox(width: 10),
@@ -779,7 +779,7 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
                                 : 'Anda dapat melihat status keanggotaan dan memperbarui informasi pribadi Anda. Perubahan status keanggotaan hanya dapat dilakukan oleh Admin/Owner.',
                             style: TextStyle(
                               fontSize: 12,
-                              color: isManager ? Colors.blue.shade900 : Colors.amber.shade900,
+                              color: context.adaptiveColor(isManager ? Colors.blue.shade900 : Colors.amber.shade900),
                               height: 1.4,
                             ),
                           ),
@@ -945,13 +945,13 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                 decoration: BoxDecoration(
-                  color: _statusBg(user),
+                  color: context.adaptiveColor(_statusBg(user)),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: _statusBorder(user)),
+                  border: Border.all(color: context.adaptiveColor(_statusBorder(user))),
                 ),
                 child: Text(
                   user.membershipStatusLabel,
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _statusFg(user)),
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: context.adaptiveColor(_statusFg(user))),
                 ),
               ),
             ],
@@ -981,15 +981,15 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
         decoration: BoxDecoration(
-          color: bg,
+          color: context.adaptiveColor(bg),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: fg.withValues(alpha: 0.25)),
         ),
         child: Column(
           children: [
-            Text(count, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: fg)),
+            Text(count, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: context.adaptiveColor(fg))),
             const SizedBox(height: 2),
-            Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg)),
+            Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: context.adaptiveColor(fg))),
           ],
         ),
       ),
@@ -1046,16 +1046,16 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
-                            color: _statusBg(user),
+                            color: context.adaptiveColor(_statusBg(user)),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: _statusBorder(user)),
+                            border: Border.all(color: context.adaptiveColor(_statusBorder(user))),
                           ),
                           child: Text(
                             user.membershipStatusLabel,
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: _statusFg(user),
+                              color: context.adaptiveColor(_statusFg(user)),
                             ),
                           ),
                         ),
@@ -1128,7 +1128,7 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
               if (isManager && currentUser?.isActive == true && user.isSales && user.id != null)
                 IconButton(
                   tooltip: 'Hapus Anggota Sales',
-                  icon: Icon(Icons.delete_outline, color: Colors.red.shade700),
+                  icon: Icon(Icons.delete_outline, color: context.adaptiveColor(Colors.red.shade700)),
                   onPressed: () => _confirmDeleteMember(user),
                 ),
               if (isManager)

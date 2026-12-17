@@ -91,12 +91,22 @@ extension AppColors on BuildContext {
   Color get inkColor => isDark ? const Color(0xFFE8EEF7) : kTextColor;
   Color get mutedColor => isDark ? const Color(0xFFB7C6DB) : kSecondaryColor;
   Color get actionColor => isDark ? const Color(0xFFA7C9FF) : kPrimaryColor;
+  Color get dangerFill => isDark ? const Color(0xFFB52B38) : Colors.redAccent;
+  Color get warningFill => isDark ? const Color(0xFF965000) : Colors.orange;
+  Color get fieldBorderColor => isDark ? const Color(0xFF8295B0) : const Color(0xFFCBD5E1);
+
+  // Keep tinted backgrounds dark even when the original tint is saturated.
+  Color tintColor(Color light) {
+    if (!isDark) return light;
+    final hsl = HSLColor.fromColor(light);
+    return hsl.withSaturation(hsl.saturation * .45).withLightness(.17).toColor();
+  }
 
   Color adaptiveColor(Color light) {
     if (!isDark) return light;
     final hsl = HSLColor.fromColor(light);
     final l = hsl.lightness;
-    if (l > .92) return hsl.withSaturation(hsl.saturation * .45).withLightness(.17).toColor();
+    if (l > .92) return tintColor(light);
     if (l > .74) return hsl.withSaturation(hsl.saturation * .55).withLightness(.36).toColor();
     return hsl.withLightness(l < .26 ? .92 : .81).toColor();
   }

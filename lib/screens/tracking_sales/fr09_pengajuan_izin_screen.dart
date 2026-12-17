@@ -555,7 +555,9 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
         actions: [
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: statusColor,
+              backgroundColor: context.isDark && !isApproved && !isRejected
+                  ? context.warningFill
+                  : statusColor,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
             onPressed: () => Navigator.pop(ctx),
@@ -671,7 +673,7 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent,
+              backgroundColor: context.dangerFill,
               minimumSize: Size.zero,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -1298,7 +1300,7 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
               decoration: BoxDecoration(
                 color: context.adaptiveColor(const Color(0xFFF8FAFC)),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.grey.shade200),
+                border: Border.all(color: context.adaptiveColor(Colors.grey.shade200)),
               ),
               child: Text(
                 item.deskripsi,
@@ -1483,9 +1485,9 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: Colors.teal.shade50,
+                    color: context.tintColor(Colors.teal.shade50),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.teal.shade200),
+                    border: Border.all(color: context.adaptiveColor(Colors.teal.shade200)),
                   ),
                   child: Row(
                     children: [
@@ -1518,7 +1520,7 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
                         decoration: BoxDecoration(
                           color: context.panelColor,
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: Colors.teal.shade200),
+                          border: Border.all(color: context.adaptiveColor(Colors.teal.shade200)),
                         ),
                         child: Text(
                           '$_calculatedDurationDays Hari',

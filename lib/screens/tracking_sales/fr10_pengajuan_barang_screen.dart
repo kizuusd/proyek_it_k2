@@ -225,9 +225,9 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
     final selectedProd = _currentSelectedProduct;
     if (_products.isEmpty || selectedProd.id == 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Silakan pilih barang yang ditambahkan oleh Owner/Admin.'),
-          backgroundColor: kDangerColor,
+        SnackBar(
+          content: const Text('Silakan pilih barang yang ditambahkan oleh Owner/Admin.'),
+          backgroundColor: context.isDark ? context.dangerFill : kDangerColor,
         ),
       );
       return;
@@ -236,9 +236,9 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
     final qty = int.tryParse(_qtyCtrl.text.trim()) ?? 0;
     if (qty <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Jumlah barang yang diajukan harus lebih dari 0.'),
-          backgroundColor: kDangerColor,
+        SnackBar(
+          content: const Text('Jumlah barang yang diajukan harus lebih dari 0.'),
+          backgroundColor: context.isDark ? context.dangerFill : kDangerColor,
         ),
       );
       return;
@@ -252,9 +252,9 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
 
     if (_selectedJenis == JenisPengajuanStok.retur && alasanText.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Alasan pengajuan retur barang wajib diisi.'),
-          backgroundColor: kDangerColor,
+        SnackBar(
+          content: const Text('Alasan pengajuan retur barang wajib diisi.'),
+          backgroundColor: context.isDark ? context.dangerFill : kDangerColor,
         ),
       );
       return;
@@ -2781,7 +2781,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
         text = 'Kurang';
         break;
       case JenisPengajuanStok.retur:
-        bg = context.adaptiveColor(const Color(0xFFFEF3C7));
+        bg = context.tintColor(const Color(0xFFFEF3C7));
         fg = const Color(0xFFB45309);
         text = 'Retur';
         break;
@@ -2798,7 +2798,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w700,
-          color: fg,
+          color: context.adaptiveColor(fg),
         ),
       ),
     );
@@ -2811,7 +2811,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
 
     switch (status) {
       case StatusPengajuanStok.menunggu:
-        bg = context.adaptiveColor(const Color(0xFFFEF3C7));
+        bg = context.tintColor(const Color(0xFFFEF3C7));
         fg = const Color(0xFFD97706);
         text = 'Menunggu';
         break;
@@ -2838,7 +2838,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w700,
-          color: fg,
+          color: context.adaptiveColor(fg),
         ),
       ),
     );
@@ -2976,11 +2976,11 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
+                  borderSide: BorderSide(color: context.fieldBorderColor),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
+                  borderSide: BorderSide(color: context.fieldBorderColor),
                 ),
               ),
               items: _products.map((prod) {
@@ -3091,12 +3091,12 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                       border: OutlineInputBorder(
                         borderRadius:
                             const BorderRadius.horizontal(left: Radius.circular(10)),
-                        borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
+                        borderSide: BorderSide(color: context.fieldBorderColor),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius:
                             const BorderRadius.horizontal(left: Radius.circular(10)),
-                        borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
+                        borderSide: BorderSide(color: context.fieldBorderColor),
                       ),
                     ),
                     validator: (v) {
@@ -3161,11 +3161,11 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                   contentPadding: const EdgeInsets.all(12),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
+                    borderSide: BorderSide(color: context.fieldBorderColor),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
+                    borderSide: BorderSide(color: context.fieldBorderColor),
                   ),
                 ),
                 validator: (v) {

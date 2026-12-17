@@ -264,9 +264,9 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
   void _tampilkanDialogUbahHarga(ProductItem item, bool isManager) {
     if (!isManager) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Hanya Admin dan Owner yang berwenang mengubah harga jual barang.'),
-          backgroundColor: kDangerColor,
+        SnackBar(
+          content: const Text('Hanya Admin dan Owner yang berwenang mengubah harga jual barang.'),
+          backgroundColor: context.isDark ? context.dangerFill : kDangerColor,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -452,7 +452,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                             fillColor: context.adaptiveColor(const Color(0xFFF8FAFC)),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
+                              borderSide: BorderSide(color: context.fieldBorderColor),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
@@ -539,7 +539,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
                             fillColor: context.adaptiveColor(const Color(0xFFF8FAFC)),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide(color: context.adaptiveColor(const Color(0xFFCBD5E1))),
+                              borderSide: BorderSide(color: context.fieldBorderColor),
                             ),
                           ),
                         ),
