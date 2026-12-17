@@ -29,6 +29,12 @@ class AppTheme {
     fontFamily: 'Muli',
     inputDecorationTheme: const InputDecorationTheme(
       floatingLabelBehavior: FloatingLabelBehavior.always,
+      hintStyle: TextStyle(color: Color(0xFFB7C6DB)),
+      labelStyle: TextStyle(color: Color(0xFFD3DEEF)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+        borderSide: BorderSide(color: Color(0xFF8295B0)),
+      ),
       border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(

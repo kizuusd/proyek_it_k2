@@ -189,7 +189,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         centerTitle: false,
         actions: [
           IconButton(
-            icon: Icon(Icons.person_outline, color: rolePrimaryColor),
+            icon: Icon(Icons.person_outline, color: context.adaptiveColor(rolePrimaryColor)),
             tooltip: 'Profil Saya',
             onPressed: () {
               Navigator.push(

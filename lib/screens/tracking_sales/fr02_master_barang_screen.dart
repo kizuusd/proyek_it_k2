@@ -796,7 +796,7 @@ class _FR02MasterBarangScreenState extends State<FR02MasterBarangScreen> {
                 name: userName,
                 radius: 24,
                 backgroundColor: context.panelColor,
-                textColor: roleColor,
+                textColor: context.adaptiveColor(roleColor),
               ),
             ),
             const SizedBox(width: 14),

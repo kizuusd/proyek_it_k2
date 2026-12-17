@@ -901,7 +901,7 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
         bottom: (!isManagement && _salesTabController != null)
             ? TabBar(
                 controller: _salesTabController,
-                indicatorColor: kPrimaryColor,
+                indicatorColor: context.actionColor,
                 labelColor: context.actionColor,
                 unselectedLabelColor: context.mutedColor,
                 tabs: const [
@@ -1092,7 +1092,7 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
-            color: bgColor,
+            color: context.adaptiveColor(bgColor),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: textColor.withValues(alpha: 0.3)),
           ),
@@ -1100,12 +1100,12 @@ class _FR09PengajuanIzinScreenState extends State<FR09PengajuanIzinScreen>
             children: [
               Text(
                 value,
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textColor),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.adaptiveColor(textColor)),
               ),
               const SizedBox(height: 2),
               Text(
                 label,
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: textColor),
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: context.adaptiveColor(textColor)),
               ),
             ],
           ),

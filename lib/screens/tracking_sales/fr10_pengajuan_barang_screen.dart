@@ -1194,9 +1194,9 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: context.adaptiveColor(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.adaptiveColor(const Color(0xFFE2E8F0))),
       ),
       child: Wrap(
         spacing: 10,
@@ -1206,14 +1206,14 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.calendar_month_rounded, size: 18, color: roleColor),
+              Icon(Icons.calendar_month_rounded, size: 18, color: context.adaptiveColor(roleColor)),
               const SizedBox(width: 6),
-              const Text(
+              Text(
                 'Filter Periode:',
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF334155),
+                  color: context.adaptiveColor(const Color(0xFF334155)),
                 ),
               ),
             ],
@@ -1223,23 +1223,23 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
             height: 36,
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.panelColor,
               borderRadius: BorderRadius.circular(9),
               border: Border.all(
                 color: _selectedMonthFilter != 0
-                    ? roleColor
-                    : const Color(0xFFCBD5E1),
+                    ? context.adaptiveColor(roleColor)
+                    : context.adaptiveColor(const Color(0xFFCBD5E1)),
               ),
             ),
             child: DropdownButtonHideUnderline(
               child: DropdownButton<int>(
                 value: _selectedMonthFilter,
                 icon: Icon(Icons.keyboard_arrow_down_rounded,
-                    size: 18, color: roleColor),
-                style: const TextStyle(
+                    size: 18, color: context.adaptiveColor(roleColor)),
+                style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF0F172A),
+                  color: context.adaptiveColor(const Color(0xFF0F172A)),
                 ),
                 items: List.generate(_monthNames.length, (idx) {
                   return DropdownMenuItem<int>(
@@ -1260,23 +1260,23 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
             height: 36,
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.panelColor,
               borderRadius: BorderRadius.circular(9),
               border: Border.all(
                 color: _selectedYearFilter != 0
-                    ? roleColor
-                    : const Color(0xFFCBD5E1),
+                    ? context.adaptiveColor(roleColor)
+                    : context.adaptiveColor(const Color(0xFFCBD5E1)),
               ),
             ),
             child: DropdownButtonHideUnderline(
               child: DropdownButton<int>(
                 value: _selectedYearFilter,
                 icon: Icon(Icons.keyboard_arrow_down_rounded,
-                    size: 18, color: roleColor),
-                style: const TextStyle(
+                    size: 18, color: context.adaptiveColor(roleColor)),
+                style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF0F172A),
+                  color: context.adaptiveColor(const Color(0xFF0F172A)),
                 ),
                 items: [
                   const DropdownMenuItem<int>(
@@ -1301,7 +1301,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
           if (hasActiveMonthFilter)
             TextButton.icon(
               style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFF64748B),
+                foregroundColor: context.adaptiveColor(const Color(0xFF64748B)),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 minimumSize: Size.zero,
@@ -1444,28 +1444,28 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
             title: 'Total Masuk',
             count: '$total',
             icon: Icons.all_inbox_rounded,
-            color: const Color(0xFF1D4ED8),
+            color: context.adaptiveColor(const Color(0xFF1D4ED8)),
             bgColor: context.adaptiveColor(const Color(0xFFEFF6FF)),
           ),
           _buildStatCard(
             title: 'Menunggu',
             count: '$pending',
             icon: Icons.hourglass_top_rounded,
-            color: const Color(0xFFD97706),
+            color: context.adaptiveColor(const Color(0xFFD97706)),
             bgColor: context.adaptiveColor(const Color(0xFFFFFBEB)),
           ),
           _buildStatCard(
             title: 'Diterima',
             count: '$approved',
             icon: Icons.check_circle_rounded,
-            color: const Color(0xFF15803D),
+            color: context.adaptiveColor(const Color(0xFF15803D)),
             bgColor: context.adaptiveColor(const Color(0xFFDCFCE7)),
           ),
           _buildStatCard(
             title: 'Ditolak',
             count: '$rejected',
             icon: Icons.cancel_rounded,
-            color: const Color(0xFFDC2626),
+            color: context.adaptiveColor(const Color(0xFFDC2626)),
             bgColor: context.adaptiveColor(const Color(0xFFFEE2E2)),
           ),
         ];
@@ -1637,7 +1637,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                 name: userName,
                 radius: 24,
                 backgroundColor: context.panelColor,
-                textColor: roleColor,
+                textColor: context.adaptiveColor(roleColor),
               ),
             ),
             const SizedBox(width: 14),
@@ -3182,7 +3182,7 @@ class _FR10PengajuanBarangScreenState extends State<FR10PengajuanBarangScreen> {
                 controller: _alasanCtrl,
                 decoration: const InputDecoration(labelText: 'Catatan pengajuan'),
               ),
-            if (_editError != null) Text(_editError!, style: const TextStyle(color: kDangerColor)),
+            if (_editError != null) Text(_editError!, style: TextStyle(color: context.adaptiveColor(kDangerColor))),
             const SizedBox(height: 20),
             SizedBox(
               width: double.infinity,

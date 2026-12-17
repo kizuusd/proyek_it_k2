@@ -69,6 +69,24 @@ curl -H 'Host: monsales.detectpadi.my.id' http://127.0.0.1/api/health
 
 Setelah DNS dan TLS aktif, periksa akses dari luar VPS dengan `curl https://monsales.detectpadi.my.id/api/health`.
 
+## Halaman kebijakan privasi
+
+Nginx menyajikan halaman statis tanpa login dan tanpa koneksi ke MySQL.
+Jalankan dari root proyek pada VPS untuk memasang atau memperbarui halaman.
+
+```bash
+sudo install -D -m 0644 backend/public/privacy.html /var/www/monsales/privacy.html
+```
+
+Saat pertama memasang, salin blok `location = /privacy` dari
+[`tracking-sales.conf`](nginx/tracking-sales.conf) ke dalam blok `server` HTTPS
+aktif untuk domain aplikasi. Pertahankan pengaturan TLS dan proxy yang sudah ada.
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+curl -fsS https://monsales.detectpadi.my.id/privacy | grep 'Kebijakan Privasi'
+```
+
 ## Menjalankan Backend
 
 Ikuti [panduan setup proyek](../README.md) untuk mengimpor skema pada database baru dan menjalankan Android.

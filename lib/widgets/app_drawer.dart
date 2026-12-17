@@ -107,7 +107,7 @@ class AppDrawer extends StatelessWidget {
                         name: userName,
                         radius: 26,
                         backgroundColor: context.panelColor,
-                        textColor: rolePrimaryColor,
+                        textColor: context.adaptiveColor(rolePrimaryColor),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -278,18 +278,18 @@ class AppDrawer extends StatelessWidget {
                     'monitoring',
                   ),
                 ),
-                _buildDrawerItem(
-                  context: context,
-                  icon: Icons.people_outline_rounded,
-                  title: 'Data Keanggotaan',
-                  routeName: 'keanggotaan',
-                  onTap: () => _navigateTo(
-                    context,
-                    const FR07KeanggotaanScreen(),
-                    'keanggotaan',
-                  ),
-                ),
                 if (isManagerial) ...[
+                  _buildDrawerItem(
+                    context: context,
+                    icon: Icons.people_outline_rounded,
+                    title: 'Data Keanggotaan',
+                    routeName: 'keanggotaan',
+                    onTap: () => _navigateTo(
+                      context,
+                      const FR07KeanggotaanScreen(),
+                      'keanggotaan',
+                    ),
+                  ),
                   _buildDrawerItem(
                     context: context,
                     icon: Icons.person_add_alt_1_rounded,
@@ -449,7 +449,7 @@ class AppDrawer extends StatelessWidget {
                   width: 6,
                   height: 6,
                   decoration: BoxDecoration(
-                    color: activeColor,
+                    color: context.adaptiveColor(activeColor),
                     shape: BoxShape.circle,
                   ),
                 )

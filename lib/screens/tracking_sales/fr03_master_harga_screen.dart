@@ -727,7 +727,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
         ),
         child: Text(
           label,
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color),
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: context.adaptiveColor(color)),
         ),
       ),
     );
@@ -877,7 +877,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
             count: '$totalProduk Item',
             subtitle: 'Total Stok: $totalStok Unit',
             icon: Icons.inventory_2_rounded,
-            color: const Color(0xFF1D4ED8),
+            color: context.adaptiveColor(const Color(0xFF1D4ED8)),
             bgColor: context.adaptiveColor(const Color(0xFFEFF6FF)),
           ),
           _buildStatCard(
@@ -885,7 +885,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
             count: formatRp(avgPrice),
             subtitle: 'Dari $totalProduk produk aktif',
             icon: Icons.show_chart_rounded,
-            color: const Color(0xFF0D9488),
+            color: context.adaptiveColor(const Color(0xFF0D9488)),
             bgColor: context.adaptiveColor(const Color(0xFFF0FDFA)),
           ),
           _buildStatCard(
@@ -893,7 +893,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
             count: formatRp(highestProduct?.harga ?? 0),
             subtitle: highestProduct?.namaBarang ?? '-',
             icon: Icons.trending_up_rounded,
-            color: const Color(0xFFD97706),
+            color: context.adaptiveColor(const Color(0xFFD97706)),
             bgColor: context.adaptiveColor(const Color(0xFFFFFBEB)),
           ),
           _buildStatCard(
@@ -901,7 +901,7 @@ class _FR03MasterHargaScreenState extends State<FR03MasterHargaScreen> {
             count: formatRp(lowestProduct?.harga ?? 0),
             subtitle: lowestProduct?.namaBarang ?? '-',
             icon: Icons.trending_down_rounded,
-            color: const Color(0xFF7C3AED),
+            color: context.adaptiveColor(const Color(0xFF7C3AED)),
             bgColor: context.adaptiveColor(const Color(0xFFF5F3FF)),
           ),
         ];

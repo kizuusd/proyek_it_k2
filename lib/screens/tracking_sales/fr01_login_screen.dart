@@ -268,7 +268,7 @@ class _FR01LoginScreenState extends State<FR01LoginScreen> {
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(15),
-                              borderSide: const BorderSide(color: kPrimaryColor, width: 2),
+                              borderSide: BorderSide(color: context.actionColor, width: 2),
                             ),
                             contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
                           ),
@@ -322,7 +322,7 @@ class _FR01LoginScreenState extends State<FR01LoginScreen> {
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(15),
-                              borderSide: const BorderSide(color: kPrimaryColor, width: 2),
+                              borderSide: BorderSide(color: context.actionColor, width: 2),
                             ),
                             contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
                           ),

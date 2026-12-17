@@ -96,8 +96,8 @@ extension AppColors on BuildContext {
     if (!isDark) return light;
     final hsl = HSLColor.fromColor(light);
     final l = hsl.lightness;
-    if (l > .93) return hsl.withSaturation(hsl.saturation * .45).withLightness(.18).toColor();
-    if (l > .74) return hsl.withSaturation(hsl.saturation * .55).withLightness(.32).toColor();
-    return hsl.withLightness(l < .26 ? .90 : .76).toColor();
+    if (l > .92) return hsl.withSaturation(hsl.saturation * .45).withLightness(.17).toColor();
+    if (l > .74) return hsl.withSaturation(hsl.saturation * .55).withLightness(.36).toColor();
+    return hsl.withLightness(l < .26 ? .92 : .81).toColor();
   }
 }

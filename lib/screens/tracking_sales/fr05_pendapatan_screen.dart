@@ -627,7 +627,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
                       'Keterangan Penolakan/Pembatalan: ${tx.alasanPenolakan}',
-                      style: const TextStyle(fontSize: 12, color: Colors.redAccent),
+                      style: TextStyle(fontSize: 12, color: context.adaptiveColor(Colors.redAccent)),
                     ),
                   ),
                 const Divider(height: 18),
@@ -962,7 +962,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                     ),
                     child: Text(
                       tx.statusLabel,
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: context.adaptiveColor(c)),
                     ),
                   ),
                 ],
@@ -978,7 +978,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                 const SizedBox(height: 6),
                 Text(
                   'Alasan: ${tx.alasanPenolakan}',
-                  style: const TextStyle(fontSize: 11.5, color: Colors.redAccent),
+                  style: TextStyle(fontSize: 11.5, color: context.adaptiveColor(Colors.redAccent)),
                 ),
               ],
               const SizedBox(height: 8),
@@ -990,7 +990,7 @@ class _FR05PendapatanScreenState extends State<FR05PendapatanScreen> {
                     style: TextStyle(
                       fontSize: 15.5,
                       fontWeight: FontWeight.bold,
-                      color: c,
+                      color: context.adaptiveColor(c),
                     ),
                   ),
                   Row(

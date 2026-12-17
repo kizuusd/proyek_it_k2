@@ -263,8 +263,10 @@ class _SalesDashboardState extends State<SalesDashboard> {
                                                   : 112 * buckets[i] / peak,
                                               decoration: BoxDecoration(
                                                 color: selected == i
-                                                    ? _purple
-                                                    : const Color(0xFFB6A0D6),
+                                                    ? context.adaptiveColor(_purple)
+                                                    : context.isDark
+                                                        ? const Color(0xFF806AA3)
+                                                        : const Color(0xFFB6A0D6),
                                                 borderRadius:
                                                     const BorderRadius.vertical(
                                                       top: Radius.circular(4),
@@ -321,7 +323,7 @@ class _SalesDashboardState extends State<SalesDashboard> {
                           value: ranking.first.value == 0
                               ? 0
                               : entry.value / ranking.first.value,
-                          color: _purple,
+                          color: context.adaptiveColor(_purple),
                           backgroundColor: context.adaptiveColor(const Color(0xFFEFEAF5)),
                           minHeight: 6,
                         ),

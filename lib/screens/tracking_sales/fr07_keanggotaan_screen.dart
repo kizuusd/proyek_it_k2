@@ -748,7 +748,7 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
           ? Center(child: CircularProgressIndicator(color: context.actionColor))
           : RefreshIndicator(
               onRefresh: _loadUsers,
-              color: kPrimaryColor,
+              color: context.actionColor,
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
@@ -1022,7 +1022,7 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
                 name: user.name,
                 radius: 26,
                 backgroundColor: badgeColor.withValues(alpha: 0.15),
-                textColor: badgeColor,
+                textColor: context.adaptiveColor(badgeColor),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -1084,7 +1084,7 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
                             style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w600,
-                              color: badgeColor,
+                              color: context.adaptiveColor(badgeColor),
                             ),
                           ),
                         ),
@@ -1108,9 +1108,9 @@ class _FR07KeanggotaanScreenState extends State<FR07KeanggotaanScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: Colors.grey.shade100,
+                              color: context.adaptiveColor(Colors.grey.shade100),
                               borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: Colors.grey.shade300),
+                              border: Border.all(color: context.adaptiveColor(Colors.grey.shade300)),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,

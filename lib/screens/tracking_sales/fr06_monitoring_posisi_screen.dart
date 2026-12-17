@@ -459,7 +459,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.panelColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -486,15 +486,15 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
               const SizedBox(height: 12),
               Row(
                 children: [
-                  const Icon(Icons.route_rounded, color: _mapBlue),
+                  Icon(Icons.route_rounded, color: context.adaptiveColor(_mapBlue)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Riwayat Jejak Perjalanan · ${position.name}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.bold,
-                        color: _mapInk,
+                        color: context.adaptiveColor(_mapInk),
                       ),
                     ),
                   ),
@@ -503,7 +503,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
               const SizedBox(height: 4),
               Text(
                 '${track.length} titik lokasi tercatat · Total jarak ${_formatDistance(distMeters)}',
-                style: const TextStyle(fontSize: 12, color: kSecondaryColor),
+                style: TextStyle(fontSize: 12, color: context.adaptiveColor(kSecondaryColor)),
               ),
               const Divider(height: 18),
               Expanded(
@@ -556,10 +556,10 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
                               pt.recordedAt != null
                                   ? _formatShortClock(pt.recordedAt!)
                                   : '-',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
-                                color: _mapInk,
+                                color: context.adaptiveColor(_mapInk),
                               ),
                             ),
                             onTap: () {
@@ -651,7 +651,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
             onPressed: () => setState(() => _showTracks = !_showTracks),
             icon: Icon(
               _showTracks ? Icons.route_rounded : Icons.route_outlined,
-              color: _showTracks ? _mapBlue : kSecondaryColor,
+              color: _showTracks ? context.adaptiveColor(_mapBlue) : context.mutedColor,
             ),
             tooltip: _showTracks ? 'Sembunyikan jejak' : 'Tampilkan jejak',
           ),
@@ -847,7 +847,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
                       ListTile(
                         leading: CircleAvatar(
                           backgroundColor: context.adaptiveColor(const Color(0xFFEAF2FE)),
-                          foregroundColor: _mapBlue,
+                          foregroundColor: context.adaptiveColor(_mapBlue),
                           child: const Icon(Icons.place_outlined),
                         ),
                         title: Text(
@@ -871,10 +871,10 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
                           child: Text(
                             'Jejak perjalanan: ${selectedTrack.length} titik · ${_formatDistance(_trackDistanceMeters(selectedTrack))}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF047857),
+                              color: context.adaptiveColor(const Color(0xFF047857)),
                             ),
                           ),
                         ),
@@ -945,7 +945,7 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
                 child: IconButton(
                   tooltip: 'Tampilkan semua posisi',
                   onPressed: () => _showAll(located),
-                  icon: const Icon(Icons.my_location_rounded, color: _mapBlue),
+                  icon: Icon(Icons.my_location_rounded, color: context.adaptiveColor(_mapBlue)),
                 ),
               ),
             ],
@@ -1065,10 +1065,10 @@ class _FR06MonitoringPosisiScreenState extends State<FR06MonitoringPosisiScreen>
                             if (hasTrack)
                               Text(
                                 'Jejak: ${track.length} titik · ${_formatDistance(_trackDistanceMeters(track))}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF047857),
+                                  color: context.adaptiveColor(const Color(0xFF047857)),
                                 ),
                               ),
                           ],
@@ -1122,10 +1122,10 @@ class _BreakPanel extends StatelessWidget {
           ];
           messages.add(Row(children: [
             Icon(warning ? Icons.notifications_active : Icons.timer_outlined,
-              color: warning ? kDangerColor : context.actionColor, size: 19),
+              color: warning ? context.adaptiveColor(kDangerColor) : context.actionColor, size: 19),
             const SizedBox(width: 8),
             Expanded(child: Text('${p.name} - ${labels.join(" / ")}',
-              style: TextStyle(color: warning ? kDangerColor : context.inkColor, fontWeight: FontWeight.w600))),
+              style: TextStyle(color: warning ? context.adaptiveColor(kDangerColor) : context.inkColor, fontWeight: FontWeight.w600))),
           ]));
         }
         return Material(color: context.panelColor, child: Column(children: [

@@ -1124,7 +1124,7 @@ class _FR08AbsensiScreenState extends State<FR08AbsensiScreen> {
                   ),
                   child: Text(
                     rec.statusLabel,
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c),
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: context.adaptiveColor(c)),
                   ),
                 ),
               ],

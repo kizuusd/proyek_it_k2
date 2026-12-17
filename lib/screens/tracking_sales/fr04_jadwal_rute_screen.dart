@@ -892,7 +892,7 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
                   ),
                   child: Text(
                     item.statusLabel,
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c),
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: context.adaptiveColor(c)),
                   ),
                 ),
               ],
@@ -933,7 +933,7 @@ class _FR04PenjadwalanRuteScreenState extends State<FR04PenjadwalanRuteScreen> {
               const SizedBox(height: 6),
               Text(
                 'Alasan Perubahan/Batal: ${item.alasanPerubahan}',
-                style: const TextStyle(fontSize: 11.5, color: Colors.redAccent),
+                style: TextStyle(fontSize: 11.5, color: context.adaptiveColor(Colors.redAccent)),
               ),
             ],
             const SizedBox(height: 10),

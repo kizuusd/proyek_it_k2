@@ -468,6 +468,7 @@ void main() {
     expect(find.descendant(of: drawerFinder, matching: find.text('Pengajuan Izin Sales')), findsOneWidget);
     // Menu Master Barang dan Daftarkan Sales Baru TIDAK TAMPIL untuk role Sales
     expect(find.descendant(of: drawerFinder, matching: find.text('Data Barang')), findsNothing);
+    expect(find.descendant(of: drawerFinder, matching: find.text('Data Keanggotaan')), findsNothing);
     expect(find.descendant(of: drawerFinder, matching: find.text('Daftarkan Sales Baru')), findsNothing);
   });
 

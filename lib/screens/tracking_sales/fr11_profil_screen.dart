@@ -784,7 +784,7 @@ class _FR11ProfilScreenState extends State<FR11ProfilScreen> {
                                   name: displayName,
                                   radius: 46,
                                   backgroundColor: roleBgColor,
-                                  textColor: roleColor,
+                                  textColor: context.adaptiveColor(roleColor),
                                   fontSize: 32,
                                 ),
                               ),
